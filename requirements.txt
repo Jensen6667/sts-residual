@@ -1,0 +1,12 @@
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+torch
+epiweeks
+pyarrow
+pyreadr        # 51_backfill.py, reads the FluSight .rds lagged-truth file
+geopandas      # Fig 4 choropleth maps
+shapely        # Fig 4 map geometry
+umap-learn     # find_umap_seeds.py / Fig 1 embedding (import name: umap)

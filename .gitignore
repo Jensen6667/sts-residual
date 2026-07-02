@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Secrets / credentials — NEVER commit
+.env
+*.key
+*.pem
+*_secret*
+
+# Third-party data + regenerated intermediates (fetched/built locally; not committed)
+data/*
+!data/README.md
+src/old_flusight/
+src/correction/
+src/data/
+correction/
+old_flusight/
+*.parquet
+*.csv
+
+# Generated outputs
+output/
+figures/*.png
+figures/*.pdf
+figures/*.svg
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
