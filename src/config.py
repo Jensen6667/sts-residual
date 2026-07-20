@@ -33,13 +33,13 @@ K_RANGE = [2, 3, 4, 5]
 # ====================================================================
 # Normalization scale  S_{l,s}
 # --------------------------------------------------------------------
-# Controlled by env var STS_SCALE_MODE (default 'full' = paper behavior):
+# Controlled by env var STS_SCALE_MODE (default 'pop' = paper behavior, leak-free):
+#   'pop'  : state population / 1e5  (exogenous, zero leak; PAPER DEFAULT).
 #   'full' : per-(location, season) full-season mean of target_value
-#            (the original paper convention; weak retrospective leak).
+#            (LEAKY retrospective scale; removed in the revision -- NOT the
+#            paper scale. Kept only for comparison; do not use for paper numbers).
 #   'cum'  : cumulative mean of observed target up to reference_date-1
-#            (real-time-safe; first-week warm-start = per-location
-#            climatological mean).
-#   'pop'  : state population / 1e5  (exogenous, zero leak).
+#            (real-time-safe; exploratory, non-paper).
 # assign_scale(ens) sets ens['scale'] in place and returns ens.  It
 # expects columns: location, season, target_value, and -- for 'cum' --
 # reference_date and horizon.
@@ -63,7 +63,7 @@ STATE_POP = {
 
 def assign_scale(ens):
     """Set ens['scale'] according to env var STS_SCALE_MODE. Returns ens."""
-    mode = os.environ.get('STS_SCALE_MODE', 'full')
+    mode = os.environ.get('STS_SCALE_MODE', 'pop')
 
     if mode == 'full':
         lss = ens.groupby(['location', 'season'])['target_value'].mean().clip(lower=1)

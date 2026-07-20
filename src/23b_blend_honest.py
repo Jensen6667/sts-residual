@@ -321,7 +321,14 @@ for test_season in seasons:
         best_wh = max(0, 1.0 - best_wl - best_wg)
 
         best_weights_3[(test_season, h)] = (best_wh, best_wl, best_wg)
-        m['blend_correction'] = best_wh*m['hybrid_correction'] + best_wl*m['lstm_correction'] + best_wg*m['gat_correction']
+        # Per-branch overcorrection safeguard: clip each normalized correction
+        # c_r/S to [-1,1] before the (already inner-CV-selected) blend, then
+        # rescale by S. Applied throughout main + robustness (see Methods).
+        S = m['scale'].values
+        m['blend_correction'] = (
+            best_wh*np.clip(m['hybrid_correction'].values/S, -1, 1)
+            + best_wl*np.clip(m['lstm_correction'].values/S, -1, 1)
+            + best_wg*np.clip(m['gat_correction'].values/S, -1, 1)) * S
         m['corrected'] = (m['ensemble_mean'] + m['blend_correction']).clip(lower=0)
         m['corrected_error'] = m['corrected'] - m['target_value']
         m['w_hybrid'] = best_wh
