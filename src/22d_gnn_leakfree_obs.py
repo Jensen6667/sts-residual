@@ -4,7 +4,7 @@
 GNN-enhanced LSTM for spatial error correction.
 
 Architecture:
-  1. Each state runs through shared LSTM → hidden vector (temporal features)
+  1. Each state runs through shared LSTM -> hidden vector (temporal features)
   2. GCN layer aggregates neighbor information via state adjacency graph
   3. FC head outputs correction per state
 
@@ -39,8 +39,8 @@ print(f"Device: {DEVICE}")
 # ============================================================
 # 1. State adjacency graph (FIPS codes, geographic borders)
 # ============================================================
-# US state FIPS → neighboring FIPS (contiguous borders only)
-# AK (02), HI (15), PR (72) have no land neighbors → isolated nodes
+# US state FIPS -> neighboring FIPS (contiguous borders only)
+# AK (02), HI (15), PR (72) have no land neighbors -> isolated nodes
 # US (national) connects to no state
 
 STATE_NEIGHBORS = {

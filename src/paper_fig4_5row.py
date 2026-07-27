@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Paper Figure 4 (4-row layout) — original 3-row paper figure + 1 new ILI-maps row.
+Paper Figure 4 (4-row layout) - original 3-row paper figure + 1 new ILI-maps row.
 
 Row 1 (A-D) : 4 US maps of hospi WIS improvement vs CDC FluSight-ensemble,
               one panel per horizon (h=0..3).  [EXACT COPY of original Row 1]
 Row 2 (E)   : Hospi state-level MAE improvement vs CDC FluSight-ensemble
               (state x horizon heatmap, sorted by mean improvement).
               [EXACT COPY of original Row 2]
-Row 3 (F-I) : NEW — ILI MAE-improvement choropleths × 4 horizons, each state
+Row 3 (F-I) : NEW - ILI MAE-improvement choropleths x 4 horizons, each state
               coloured by its HHS region's improvement value at that horizon.
 Row 4 (J-L) : ILI HHS-region heatmap + hospi phase bars + ILI phase bars,
               sharing a single legend below.  [EXACT COPY of original Row 3]
@@ -79,10 +79,10 @@ HHS_REGION_STATES = {
 }
 STATE_TO_HHS = {st: r for r, sts in HHS_REGION_STATES.items() for st in sts}
 
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 # 1. Hospi per-row data: corrected median + FluSight-ens median + target.
 #    Source: pop-S 3-way blend results + FluSight-ensemble q0.5.
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 hosp_blend = pd.read_csv(os.path.join(BASE, "correction", "blend_3way_results_honest.csv"))
 hosp_blend["reference_date"] = pd.to_datetime(hosp_blend["reference_date"])
 hosp_blend["location"] = hosp_blend["location"].astype(str).str.zfill(2)
@@ -100,9 +100,9 @@ hosp = hosp_blend.merge(fse, on=["reference_date", "horizon", "location"], how="
 hosp["mae_corr"] = (hosp["corrected_median"] - hosp["target_value"]).abs()
 hosp["mae_fse"]  = (hosp["fse_median"]       - hosp["target_value"]).abs()
 
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 # 2. Hospi WIS-vs-FluSight-ens per state (for maps a-d).
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 hosp_wis = pd.read_csv(os.path.join(BASE, "correction",
                        "RESULT_hospi_corrected_vs_flusight_ens.csv"))
 hosp_wis = hosp_wis[~hosp_wis["location"].isin(["US", "72"])]
@@ -116,9 +116,9 @@ hosp_state_wis = (hosp_wis.groupby(["location", "horizon"])
 hosp_state_wis["imp%"] = (1 - hosp_state_wis["wis_corr"] /
                               hosp_state_wis["wis_fse"]) * 100
 
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 # 3. Hospi state-level MAE improvement vs FluSight-ens (for heatmap e).
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 hosp_states_only = hosp[~hosp["location"].isin(["US", "72"])]
 hosp_mae_state = (hosp_states_only.groupby(["location", "horizon"])
                   .apply(lambda d: pd.Series({
@@ -135,9 +135,9 @@ hosp_pv = hosp_pv.assign(_m=hosp_pv.mean(axis=1)) \
                  .sort_values("_m", ascending=False).drop(columns="_m")
 hosp_T = hosp_pv.T
 
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 # 4. ILI per-row data: corrected CW median + CW median + target.
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 ili_blend = pd.read_csv(os.path.join(BASE, "old_flusight", "blend_3way_honest.csv"))
 cw_q = pd.read_parquet(os.path.join(BASE, "old_flusight",
                                     "cdc_cw_quantiles.parquet"))
@@ -156,9 +156,9 @@ if "target_value" not in ili.columns:
 ili["mae_cw"]   = (ili["cw_median"]            - ili["target_value"]).abs()
 ili["mae_corr"] = (ili["corrected_cw_median"]  - ili["target_value"]).abs()
 
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 # 5. ILI region-level MAE imp vs CW (for heatmap J + new maps F-I).
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 ili_no_us = ili[ili["location"] != "US National"]
 ili_mae = (ili_no_us.groupby(["location", "horizon"])
            .apply(lambda d: pd.Series({
@@ -234,9 +234,9 @@ for h in [0, 1, 2, 3]:
                 pass
     ili_region_imp[h] = d
 
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 # 6. Phase classification (4 categories)
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 PHASE_ORDER = ["stable", "increase", "peak", "decrease"]
 PHASE_COLORS = {
     "stable":   "#888888",   # gray (neutral)
@@ -299,9 +299,9 @@ hosp_phase = build_phase_records_unified(hosp, "mae_corr", "mae_fse",
 ili_phase  = build_phase_records_unified(ili,  "mae_corr", "mae_cw",
                                          "target_value")
 
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 # 7. US states shapefile (AK/HI shifted into a CONUS inset)
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
 SHAPEFILE_URL = "https://www2.census.gov/geo/tiger/GENZ2021/shp/cb_2021_us_state_20m.zip"
 us_states = gpd.read_file(SHAPEFILE_URL)
 EXCLUDE_FP = {"60", "66", "69", "72", "78"}
@@ -337,16 +337,16 @@ us_map = shift_ak_hi(us_states)
 us_map_hhs = us_map.copy()
 us_map_hhs["hhs_region"] = us_map_hhs["STUSPS"].map(STATE_TO_HHS)
 
-# ─────────────────────────────────────────────────────────────────────────
-# 8. Figure — original 3 rows + 1 new ILI-maps row inserted between E and f-h.
-# ─────────────────────────────────────────────────────────────────────────
+# -------------------------------------------------------------------------
+# 8. Figure - original 3 rows + 1 new ILI-maps row inserted between E and f-h.
+# -------------------------------------------------------------------------
 # Same width as the original (12.0).  Height = original 10.0 + ~2.0 for the
 # extra map row.
 FIG_W, FIG_H = 12.0, 10.7
 fig = plt.figure(figsize=(FIG_W, FIG_H))
 
 # Four independent GridSpecs.  Row 4 (J-K-L) shrunk to match Row 2 (E)
-# height per user request — original tall bottom row removed.
+# height per user request - original tall bottom row removed.
 _LR = dict(left=0.03, right=0.985)
 gs_top = gridspec.GridSpec(1, 4, figure=fig, top=0.963, bottom=0.790,
                            wspace=0.015, **_LR)                     # A B C D
@@ -360,7 +360,7 @@ gs_bot = gridspec.GridSpec(1, 3, figure=fig, top=0.281, bottom=0.108,
 
 norm = mcolors.TwoSlopeNorm(vmin=VMIN, vcenter=VCENTER, vmax=VMAX)
 
-# ── Row 1: 4 US maps (hospi WIS imp vs FluSight-ens) — EXACT COPY ────────
+# -- Row 1: 4 US maps (hospi WIS imp vs FluSight-ens) - EXACT COPY --------
 map_axes = []
 row1_letters = ["A", "B", "C", "D"]
 for h in range(4):
@@ -396,7 +396,7 @@ cbar.set_label("Hospitalization WIS improvement vs FluSight-ensemble (%)",
 cbar.ax.tick_params(labelsize=8)
 cbar.set_ticks([-20, -10, 0, 10, 20, 30, 40])
 
-# ── Row 2: hospi state heatmap (MAE imp vs FluSight-ens) — EXACT COPY ───
+# -- Row 2: hospi state heatmap (MAE imp vs FluSight-ens) - EXACT COPY ---
 ax_top = fig.add_subplot(gs_mid[0, 0])
 mat = hosp_T.values
 n_rows, n_cols = mat.shape
@@ -407,7 +407,7 @@ ax_top.set_yticklabels([f"h={h}" for h in hosp_T.index], fontsize=11)
 ax_top.set_xticks(range(n_cols))
 ax_top.set_xticklabels(hosp_T.columns, fontsize=8.5, rotation=0)
 ax_top.set_ylabel("Forecast horizon", fontsize=11)
-ax_top.set_xlabel("Hospitalization — MAE improvement vs FluSight-ensemble",
+ax_top.set_xlabel("Hospitalization - MAE improvement vs FluSight-ensemble",
                   fontsize=11, fontweight="bold", labelpad=8)
 ax_top.tick_params(length=0, pad=2)
 ax_top.set_xticks(np.arange(-0.5, n_cols, 1), minor=True)
@@ -422,7 +422,7 @@ cbar_top.set_ticks([-20, -10, 0, 10, 20, 30, 40])
 ax_top.text(-0.025, 1.18, "E", transform=ax_top.transAxes,
             fontsize=14, fontweight="bold", va="top", ha="left")
 
-# ── Row 3 (NEW): 4 US maps — ILI MAE imp vs CW, by HHS region ───────────
+# -- Row 3 (NEW): 4 US maps - ILI MAE imp vs CW, by HHS region -----------
 row3_letters = ["F", "G", "H", "I"]
 row3_axes = []
 for h in range(4):
@@ -456,7 +456,7 @@ cbar3.set_label("ILI WIS improvement vs CW ensemble (%)",
 cbar3.ax.tick_params(labelsize=8)
 cbar3.set_ticks([-20, -10, 0, 10, 20, 30, 40])
 
-# ── Row 4 left: ILI heatmap (MAE imp vs CW) — EXACT COPY of original f ──
+# -- Row 4 left: ILI heatmap (MAE imp vs CW) - EXACT COPY of original f --
 ax_ili = fig.add_subplot(gs_bot[0, 0])
 mat_i = ili_T.values
 n_ri, n_ci = mat_i.shape
@@ -468,7 +468,7 @@ ax_ili.set_xticks(range(n_ci))
 ax_ili.set_xticklabels(ili_T.columns, fontsize=10, rotation=0)
 ax_ili.set_ylabel("Forecast horizon", fontsize=11)
 ax_ili.set_xlabel("HHS region (sorted)", fontsize=11)
-ax_ili.set_title("ILI — MAE improvement vs CW ensemble", fontsize=11,
+ax_ili.set_title("ILI - MAE improvement vs CW ensemble", fontsize=11,
                  fontweight="bold")
 ax_ili.tick_params(length=0, pad=2)
 ax_ili.set_xticks(np.arange(-0.5, n_ci, 1), minor=True)
@@ -482,7 +482,7 @@ cbar_ili.set_ticks([-20, 0, 20, 40])
 ax_ili.text(-0.12, 1.12, "J", transform=ax_ili.transAxes,
             fontsize=14, fontweight="bold", va="top", ha="left")
 
-# ── Row 4 middle/right: phase bars — EXACT COPY of original g, h ───────
+# -- Row 4 middle/right: phase bars - EXACT COPY of original g, h -------
 def draw_phase_bars(ax, df_phase, title, panel_letter):
     pdf = phase_imp_table(df_phase)
     x = np.arange(4)
@@ -505,10 +505,10 @@ def draw_phase_bars(ax, df_phase, title, panel_letter):
 
 ax_h = fig.add_subplot(gs_bot[0, 1])
 draw_phase_bars(ax_h, hosp_phase,
-                "Hospitalization — MAE improvement by phase", "K")
+                "Hospitalization - MAE improvement by phase", "K")
 ax_i = fig.add_subplot(gs_bot[0, 2])
 draw_phase_bars(ax_i, ili_phase,
-                "ILI — MAE improvement by phase", "L")
+                "ILI - MAE improvement by phase", "L")
 
 legend_handles = [Line2D([0], [0], marker="s", color="w",
                           markerfacecolor=PHASE_COLORS[ph],
@@ -520,7 +520,7 @@ fig.legend(handles=legend_handles, loc="lower center", ncol=4,
            bbox_to_anchor=(0.66, 0.060),
            handlelength=1.5, columnspacing=1.8)
 
-# ── Save ─────────────────────────────────────────────────────────────────
+# -- Save -----------------------------------------------------------------
 os.makedirs(OUT_DIR, exist_ok=True)
 out_png = os.path.join(OUT_DIR, "paper_fig4_5row.png")
 out_pdf = os.path.join(OUT_DIR, "paper_fig4_5row.pdf")

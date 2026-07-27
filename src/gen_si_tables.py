@@ -30,7 +30,7 @@ def imp_table(df, ae_c, ae_o, key='location'):
     return pv.sort_values('mean', ascending=False)
 
 
-# ── S6: hospi per-state MAE imp vs FluSight-ensemble ────────────────────────
+# -- S6: hospi per-state MAE imp vs FluSight-ensemble ------------------------
 r = pd.read_csv(os.path.join(BASE, 'correction',
                 'RESULT_hospi_corrected_vs_flusight_ens.csv'))
 pv = imp_table(r, 'mae_corr', 'mae_fse')
@@ -53,7 +53,7 @@ print(f"    \\multicolumn{{12}}{{l}}{{\\textbf{{Mean (53 locations):}}\\quad "
       f"$h=0$: {mh[0]:.1f} \\quad $h=1$: {mh[1]:.1f} \\quad $h=2$: {mh[2]:.1f} "
       f"\\quad $h=3$: {mh[3]:.1f} \\quad Overall: {np.mean(mh):.1f}}} \\\\")
 
-# ── S7: ILI per-region MAE imp vs CW ────────────────────────────────────────
+# -- S7: ILI per-region MAE imp vs CW ----------------------------------------
 b = pd.read_csv(os.path.join(BASE, 'old_flusight', 'blend_3way_honest.csv'))
 cw = pd.read_parquet(os.path.join(BASE, 'old_flusight', 'cdc_cw_quantiles.parquet'))
 cw = cw[['season', 'model_week', 'location', 'horizon', 'q0.5']].drop_duplicates(
@@ -71,7 +71,7 @@ mr = [pv2[h].mean() for h in [0, 1, 2, 3]]
 print(f"    \\textbf{{Mean (11)}} & \\textbf{{{mr[0]:.1f}}} & \\textbf{{{mr[1]:.1f}}} & "
       f"\\textbf{{{mr[2]:.1f}}} & \\textbf{{{mr[3]:.1f}}} & \\textbf{{{np.mean(mr):.1f}}} \\\\")
 
-# ── tab:blend_weights (mean w per horizon) ──────────────────────────────────
+# -- tab:blend_weights (mean w per horizon) ----------------------------------
 bh = pd.read_csv(os.path.join(BASE, 'correction', 'blend_3way_results_honest.csv'))
 print('\n% ===== tab:blend_weights, leak-free =====')
 for h in [0, 1, 2, 3]:

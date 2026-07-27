@@ -85,5 +85,5 @@ for season in SEASON_DATE_RANGES:
     df = pd.DataFrame(rows, columns=["seed", "centrality", "perfect_periph"])
     df = df.sort_values(["centrality", "perfect_periph"],
                         ascending=[True, False])
-    print(f"\n=== {season} — best seeds (low centrality = FSE central) ===")
+    print(f"\n=== {season} - best seeds (low centrality = FSE central) ===")
     print(df.head(8).to_string(index=False))

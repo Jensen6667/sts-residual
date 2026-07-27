@@ -35,7 +35,7 @@ def wis_vec(Q, y):
     return w / (len(PAIRS) + 0.5)
 
 
-# ── Hospi ───────────────────────────────────────────────────────────
+# -- Hospi -----------------------------------------------------------
 def eval_hospi(blend_csv, tag):
     blend = pd.read_csv(os.path.join(BASE, 'correction', blend_csv))
     blend['reference_date'] = pd.to_datetime(blend['reference_date'])
@@ -82,7 +82,7 @@ def eval_hospi(blend_csv, tag):
     return pd.concat(rows, ignore_index=True)
 
 
-# ── ILI ─────────────────────────────────────────────────────────────
+# -- ILI -------------------------------------------------------------
 def eval_ili(blend_csv, tag):
     blend = pd.read_csv(os.path.join(BASE, 'old_flusight', blend_csv))
     cw = pd.read_parquet(os.path.join(BASE, 'old_flusight', 'cdc_cw_quantiles.parquet'))

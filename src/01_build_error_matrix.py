@@ -123,12 +123,12 @@ for h in HORIZONS:
     n_dates = error_pivot.shape[1]
     n_complete = error_pivot.dropna().shape[0]
     pct_missing = error_pivot.isna().sum().sum() / (n_models * n_dates) * 100
-    print(f"  h{h} US: {n_models} models × {n_dates} dates, {pct_missing:.1f}% missing, {n_complete} models with full data")
+    print(f"  h{h} US: {n_models} models x {n_dates} dates, {pct_missing:.1f}% missing, {n_complete} models with full data")
 
     # -- State-level (all locations except US) --
     state_df = hdf[hdf["location"] != "US"].copy()
     
-    # For each state, build a (model × date) error matrix
+    # For each state, build a (model x date) error matrix
     for loc in sorted(state_df["location"].unique()):
         loc_df = state_df[state_df["location"] == loc]
         loc_pivot = loc_df.pivot_table(

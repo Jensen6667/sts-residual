@@ -13,7 +13,7 @@ ensemble.
 Tested on CDC FluSight influenza hospitalization forecasts (2023-24 to 2025-26) and FluSight
 Network ILI forecasts (2010-11 to 2016-17), leave-one-season-out, scoring WIS, MAE and coverage.
 
-Paper: doi TBD. Zenodo archive: doi TBD.
+Preprint: https://doi.org/10.64898/2026.07.20.26358508 (medRxiv). Zenodo archive: doi TBD.
 
 ## Setup
 

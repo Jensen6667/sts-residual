@@ -11,12 +11,12 @@ Design
 - For each (mc_iter, test_season), we STRICTLY RETRAIN Hybrid + LSTM + GAT on the subset.
 - Three-way blend weights selected via inner CV (same grid as script 23).
 - Evaluation compares:
-    (a) subset_mean      — simple mean of subset quantile-medians (new baseline)
-    (b) FluSight-ensemble — the official CDC baseline (kept for continuity with prev reports)
-    (c) Hybrid           — epiweek + recent-error correction
-    (d) LSTM             — cross-model LSTM correction (input_dim = 5 + 3 = 8)
-    (e) GAT              — cross-model spatial GAT correction
-    (f) Blend(H+L+G)     — 3-way blend
+    (a) subset_mean      - simple mean of subset quantile-medians (new baseline)
+    (b) FluSight-ensemble - the official CDC baseline (kept for continuity with prev reports)
+    (c) Hybrid           - epiweek + recent-error correction
+    (d) LSTM             - cross-model LSTM correction (input_dim = 5 + 3 = 8)
+    (e) GAT              - cross-model spatial GAT correction
+    (f) Blend(H+L+G)     - 3-way blend
 
 Outputs
 -------
@@ -532,7 +532,7 @@ def run_one(mc_idx, subset_models):
     t_gat = time.time() - t_gat_start
     print(f"    [gat]    {t_gat:.0f}s")
 
-    # 5. Blend + evaluation — per test_season
+    # 5. Blend + evaluation - per test_season
     results = []
     for test_s in SEASONS:
         train_seasons = [s for s in SEASONS if s != test_s]
@@ -656,6 +656,6 @@ agg = summary.groupby(['horizon']).agg(
     g_imp_vs_subset_mean=('g_imp_vs_subset', 'mean'),
 ).reset_index()
 agg.to_csv(os.path.join(SUMMARY_DIR, 'subset_mc_horizon_agg.csv'), index=False)
-print("\nHorizon-level aggregation (mean across MC × seasons):")
+print("\nHorizon-level aggregation (mean across MC x seasons):")
 print(agg.to_string(index=False))
 print("\n[DONE]")

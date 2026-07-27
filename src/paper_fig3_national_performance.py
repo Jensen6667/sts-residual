@@ -49,7 +49,7 @@ plt.rcParams.update({
     'ps.fonttype': 42,
 })
 
-# ── Load data ─────────────────────────────────────────────────────────────
+# -- Load data -------------------------------------------------------------
 # Hospi: pop-S 3-way blend correction, applied to mean-of-12.
 # Baseline shown is the CDC FluSight-ensemble (its own published median).
 hosp = pd.read_csv(os.path.join(BASE, 'correction', 'blend_3way_results_honest.csv'))
@@ -102,7 +102,7 @@ cw_qb = cw_qb[cw_qb['location'] == 'US National'][
 ili = ili.merge(cw_qb, on=['season', 'model_week', 'location', 'horizon'], how='left')
 for q in QB:
     ili[q + '_c'] = (ili[q] + ili['blend_correction']).clip(lower=0)
-# Display trim only: the last two model weeks (≈MMWR wk 19-20) are post-season
+# Display trim only: the last two model weeks (~MMWR wk 19-20) are post-season
 # low-activity weeks where the CW ensemble's upper tail balloons; drop them so
 # the band is not distorted by that artifact (does not affect any evaluation).
 ili = ili[ili['model_week'] <= 70].copy()
@@ -122,19 +122,19 @@ else:
 horizons = [0, 1, 2, 3]
 
 # Unified season-week x-axis (matches Fig 1 encoding):
-#   EW40 → 0, EW52 → 12, EW1 → 13, EW20 → 32
+#   EW40 -> 0, EW52 -> 12, EW1 -> 13, EW20 -> 32
 # Ticks every ~5 weeks; labels keep epiweek numbers so the wrap at
-# EW52 → EW1 is explicit.
+# EW52 -> EW1 is explicit.
 def flu_season_week_order(ew):
     return ew - 40 if ew >= 40 else ew + 12
 
-# 5 ticks (every ~7 weeks) — 8 was too dense for the narrow 4-column layout.
+# 5 ticks (every ~7 weeks) - 8 was too dense for the narrow 4-column layout.
 # Numeric epiweek labels (no "EW" prefix) so 5 ticks fit the narrow
 # columns. xlabel below says "Epiweek" so the meaning is clear.
 EW_TICKS = [0, 8, 13, 23, 33]
 EW_LABELS = ['40', '48', '1', '11', '21']
 
-# ── Figure ────────────────────────────────────────────────────────────────
+# -- Figure ----------------------------------------------------------------
 _nh = len(hosp_seasons); _ni = len(ili_seasons)
 # 1.5 inch per season row keeps the panels readable in SI versions
 fig_h = 1.8 + 1.5 * (_nh + _ni) + (0.6 if (_nh and _ni) else 0)
@@ -181,7 +181,7 @@ def style_ax(ax):
     ax.set_axisbelow(True)
 
 
-# ── Hospitalization rows ──────────────────────────────────────────────────
+# -- Hospitalization rows --------------------------------------------------
 for ri, season in enumerate(hosp_seasons):
     sig, upper = [], []
     for h in horizons:
@@ -247,7 +247,7 @@ for ri, season in enumerate(hosp_seasons):
 
         style_ax(ax)
 
-# ── ILI rows ──────────────────────────────────────────────────────────────
+# -- ILI rows --------------------------------------------------------------
 for ri, season in enumerate(ili_seasons):
     sig, upper = [], []
     for h in horizons:
@@ -267,7 +267,7 @@ for ri, season in enumerate(ili_seasons):
             .sort_values('model_week').reset_index(drop=True)
         n = len(sub)
         x = np.arange(n)
-        # ILI: model_week 40 → season_week 0, model_week 72 → 32.
+        # ILI: model_week 40 -> season_week 0, model_week 72 -> 32.
         sw = (sub['model_week'].values - 40)
 
         # Corrected 95% / 50% prediction-interval ribbons (shift-only).
@@ -300,7 +300,7 @@ for ri, season in enumerate(ili_seasons):
 
         style_ax(ax)
 
-# ── Block labels (A/B separator line removed per request) ─────────────────
+# -- Block labels (A/B separator line removed per request) -----------------
 if _nh:
     fig.text(0.015, hosp_top + 0.005, 'A',
              fontsize=15, fontweight='bold', va='bottom')
@@ -312,7 +312,7 @@ if _ni:
     fig.text(0.048, (ili_top + ili_bot) / 2, 'wILI (%)',
              rotation=90, va='center', ha='center', fontsize=10)
 
-# ── Legend ────────────────────────────────────────────────────────────────
+# -- Legend ----------------------------------------------------------------
 legend_elements = [
     Line2D([0], [0], color=color_truth, lw=1.2, label='Ground truth'),
     Line2D([0], [0], color=color_ensemble, lw=0.9, ls='--',
@@ -326,7 +326,7 @@ fig.legend(handles=legend_elements, loc='upper center', ncol=5,
            frameon=False, fontsize=10, bbox_to_anchor=(0.55, 0.998),
            columnspacing=1.4, handletextpad=0.5)
 
-# ── Save ──────────────────────────────────────────────────────────────────
+# -- Save ------------------------------------------------------------------
 out_dir = os.path.join(BASE, 'report')
 os.makedirs(out_dir, exist_ok=True)
 _suffix = '' if _MODE == 'main' else f'_{_MODE}'

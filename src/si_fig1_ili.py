@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""SI Fig — ILI counterpart of paper Fig 1 at the chosen horizon.
+"""SI Fig - ILI counterpart of paper Fig 1 at the chosen horizon.
 
 7 ILI seasons (2010-11 through 2016-17), US National only. Two columns:
-  Left  — per-season component-model error trajectories (gray) overlaid on
+  Left  - per-season component-model error trajectories (gray) overlaid on
           weighted ILI percentage (wILI%, black) and the median-ensemble
           error trajectory (red).
-  Right — classical PCoA (metric MDS on Euclidean distances) of the
+  Right - classical PCoA (metric MDS on Euclidean distances) of the
           per-model error time series, with the median-of-21 ensemble and a
           synthetic PERFECT (error=0) point shown for reference.
 
@@ -39,7 +39,7 @@ plt.rcParams.update({
     'savefig.bbox': 'tight',
 })
 
-# ── Load ──────────────────────────────────────────────────────────────────
+# -- Load ------------------------------------------------------------------
 pm = pd.read_parquet(os.path.join(BASE, 'old_flusight',
                                    'per_model_quantiles_ili.parquet'))
 pm = pm[(pm['location'] == 'US National') & (pm['horizon'] == H)].copy()
@@ -91,7 +91,7 @@ def per_season_pcoa(season):
     return _pcoa(sub, season)
 
 
-# ── Figure ────────────────────────────────────────────────────────────────
+# -- Figure ----------------------------------------------------------------
 n_seasons = len(SEASONS)
 fig, axes = plt.subplots(n_seasons, 2,
                          figsize=(10.5, 1.9 * n_seasons + 0.6),
@@ -101,7 +101,7 @@ fig.subplots_adjust(hspace=0.45, wspace=0.32, left=0.06,
 panel_letters = list('ABCDEFG') + list('HIJKLMN')
 
 for ri, season in enumerate(SEASONS):
-    # ── Left: error trajectory ──
+    # -- Left: error trajectory --
     ax = axes[ri, 0]
     sub = pm[pm['season'] == season]
     es = ens[ens['season'] == season].sort_values('model_week')
@@ -126,7 +126,7 @@ for ri, season in enumerate(SEASONS):
     if ri == n_seasons - 1:
         ax.set_xlabel('MMWR week')
 
-    # ── Right: PCoA ──
+    # -- Right: PCoA --
     ax_u = axes[ri, 1]
     emb, labels, pct = per_season_pcoa(season)
     if emb is None:
@@ -159,7 +159,7 @@ for ri, season in enumerate(SEASONS):
         ax_u.set_ylim(*_view(ys))
     ax_u.set_title(f'Season {season}', fontweight='bold', fontsize=11, loc='left')
 
-# ── Shared top legend ─────────────────────────────────────────────────────
+# -- Shared top legend -----------------------------------------------------
 legend_items = [
     Line2D([0], [0], color=C_TRUTH, lw=1.4, label='Truth (wILI %)'),
     Line2D([0], [0], color=C_AVG, lw=2.0, label='Median-ensemble error'),

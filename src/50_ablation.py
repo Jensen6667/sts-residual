@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""§S7 Ablation — 6 + 1 configs of STS-Residual (leak-free, perf-table-consistent).
+"""S7 Ablation - 6 + 1 configs of STS-Residual (leak-free, perf-table-consistent).
 
 For each config we re-blend the cached per-branch corrections (Seasonal
 c_S = hybrid_correction, Temporal c_T = lstm_correction, Spatial
@@ -111,7 +111,7 @@ def run_dataset(tag, merged, season_col):
     return rows
 
 
-# ── Hospi: official ensemble = FluSight-ensemble ────────────────────────────
+# -- Hospi: official ensemble = FluSight-ensemble ----------------------------
 print('=== HOSPI ===')
 bh = pd.read_csv(os.path.join(BASE, 'correction', 'blend_3way_results_honest.csv'))
 bh['reference_date'] = pd.to_datetime(bh['reference_date'])
@@ -126,7 +126,7 @@ mh = bh[['reference_date', 'horizon', 'location', 'season', 'target_value',
     fe[['reference_date', 'horizon', 'location'] + QCOLS],
     on=['reference_date', 'horizon', 'location'], how='inner')
 
-# ── ILI: official ensemble = CW ─────────────────────────────────────────────
+# -- ILI: official ensemble = CW ---------------------------------------------
 print('=== ILI ===')
 bi = pd.read_csv(os.path.join(BASE, 'old_flusight', 'blend_3way_honest.csv'))
 cw = pd.read_parquet(os.path.join(BASE, 'old_flusight', 'cdc_cw_quantiles.parquet'))

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""§S9 Backfill robustness — re-evaluate STS-Residual on first-released wILI.
+"""S9 Backfill robustness - re-evaluate STS-Residual on first-released wILI.
 
 The main paper trains and evaluates STS-Residual using finalised
 (retrospectively revised) wILI%. Here we test whether the framework's
@@ -13,7 +13,7 @@ swaps between final-revised and first-released.
 
 Data source for first-released wILI:
     cdc-flusight-ensemble/writing/comparison/data/lagged_truth.rds
-    (Ray & Reich Lab; covers 7 retro seasons × 11 ILI locations.)
+    (Ray & Reich Lab; covers 7 retro seasons x 11 ILI locations.)
 
 Output: report/backfill_results.csv  + appended to SI_additions.
 """
@@ -45,7 +45,7 @@ def wis_row(q, y):
     return w / (len(PAIRS) + 0.5)
 
 
-# ── 1) Load lagged truth ──────────────────────────────────────────────
+# -- 1) Load lagged truth ----------------------------------------------
 print('[1/5] Loading lagged_truth.rds...')
 rds = pyreadr.read_r(os.environ.get(
     "STS_ILI_LAGGED_TRUTH",
@@ -59,12 +59,12 @@ lt = list(rds.values())[0].rename(columns={
 lt['epiweek'] = lt['epiweek'].astype(int)
 print(f"  {len(lt):,} rows; seasons={sorted(lt['season'].unique())}")
 
-# ── 2) Load STS-Residual corrected predictions ────────────────────────
+# -- 2) Load STS-Residual corrected predictions ------------------------
 print('[2/5] Loading STS-Residual corrections (blend_3way.csv)...')
 ili = pd.read_csv(os.path.join(BASE, 'old_flusight', 'blend_3way.csv'))
 print(f"  {len(ili):,} rows; cols={ili.columns.tolist()[:8]}...")
 
-# ── 3) Load CW base ensemble quantiles + apply correction ─────────────
+# -- 3) Load CW base ensemble quantiles + apply correction -------------
 print('[3/5] Loading CW quantiles + applying shift correction...')
 cw = pd.read_parquet(os.path.join(BASE, 'old_flusight',
                                   'cdc_cw_quantiles.parquet'))
@@ -72,12 +72,12 @@ keep = ['season', 'model_week', 'location', 'horizon'] + QCOLS
 cw = cw[keep].drop_duplicates(['season', 'model_week', 'location', 'horizon'])
 df = ili.merge(cw, on=['season', 'model_week', 'location', 'horizon'],
                how='inner')
-# Corrected quantiles = original quantiles + scalar blend_correction, clip ≥0
+# Corrected quantiles = original quantiles + scalar blend_correction, clip >=0
 for q in QCOLS:
     df[q + '_corr'] = (df[q] + df['blend_correction']).clip(lower=0)
 print(f"  merged {len(df):,} rows")
 
-# ── 4) Align target week with lagged-truth via offset = 1 ─────────────
+# -- 4) Align target week with lagged-truth via offset = 1 -------------
 print('[4/5] Aligning forecast row -> target epiweek...')
 df['target_ew_raw'] = df['model_week'] + df['horizon'] + 1
 df['target_ew'] = df['target_ew_raw'].apply(
@@ -91,7 +91,7 @@ print(f"  merged {len(df):,} rows with lagged truth")
 df = df.dropna(subset=['first_wili', 'final_wili'])
 print(f"  {len(df):,} non-missing rows")
 
-# ── 5) Evaluate WIS / MAE under both truth definitions ───────────────
+# -- 5) Evaluate WIS / MAE under both truth definitions ---------------
 print('[5/5] Evaluating MAE / WIS under final-revised vs first-released truth...')
 print('  computing WIS row-by-row (this takes a minute)...')
 Q_orig = df[QCOLS].values.astype(float)
@@ -121,7 +121,7 @@ df['mae_corr_final']  = np.abs(Q_corr[:, MED] - y_final)
 df['mae_orig_first']  = np.abs(Q_orig[:, MED] - y_first)
 df['mae_corr_first']  = np.abs(Q_corr[:, MED] - y_first)
 
-# Per-horizon summary (pooled across 7 seasons × 11 locations)
+# Per-horizon summary (pooled across 7 seasons x 11 locations)
 g = df.groupby('horizon').agg(
     wis_orig_final=('wis_orig_final', 'mean'),
     wis_corr_final=('wis_corr_final', 'mean'),

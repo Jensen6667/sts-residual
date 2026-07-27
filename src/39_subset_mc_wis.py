@@ -4,16 +4,16 @@
 Compute WIS for the subset-MC experiments by REUSING the correction values
 already saved in correction/subset_mc/raw/mc*.parquet.
 
-Pipeline per MC iter × season × horizon:
+Pipeline per MC iter x season x horizon:
   1. Look up which 5 subset models were drawn (sampling_log.csv)
   2. Build subset quantile ensemble = MEAN across those 5 models' quantiles
-     (this matches how correction was trained — subset_mean point forecast)
+     (this matches how correction was trained - subset_mean point forecast)
   3. Apply Blend correction (shift: q_i + correction, clip lower=0)
   4. Compute WIS vs target, compare to:
        - subset ensemble (uncorrected)
-       - FluSight-ensemble (all 12 models' quantile mean) — our existing baseline
+       - FluSight-ensemble (all 12 models' quantile mean) - our existing baseline
 
-NOTE: No shrink this run — just shift. Keeps the evaluation simple and comparable
+NOTE: No shrink this run - just shift. Keeps the evaluation simple and comparable
       across MC iters. Adding shrink would require per-MC LOSO inner-CV.
 
 Output: correction/subset_mc/summary/subset_mc_wis_summary.csv
@@ -82,7 +82,7 @@ if 1 not in sampling['mc_iter'].values:
     sampling = sampling.sort_values('mc_iter').reset_index(drop=True)
     print(f"  filled in mc01 record from pilot")
 
-# Precompute FluSight-ensemble quantiles (mean of all 12 models' quantiles) — same recipe as script 15
+# Precompute FluSight-ensemble quantiles (mean of all 12 models' quantiles) - same recipe as script 15
 print("  precompute FluSight-ensemble quantiles...")
 fe_q = pm.groupby(['reference_date', 'horizon', 'target_end_date', 'location'])[QC].mean().reset_index()
 fe_q_idx = fe_q.set_index(['reference_date', 'horizon', 'location'])[QC]
@@ -187,7 +187,7 @@ h_agg = agg.groupby('horizon').agg(
     cov95_blend_mean=('cov95_blend', 'mean'),
 ).round(2)
 
-print("\n=== Horizon-level WIS (mean across MC × seasons) ===")
+print("\n=== Horizon-level WIS (mean across MC x seasons) ===")
 print(h_agg.to_string())
 
 # Win rate

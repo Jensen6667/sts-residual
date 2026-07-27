@@ -239,7 +239,7 @@ h_agg = per_run.groupby('horizon').agg(
 ).round(3)
 h_agg.to_csv(os.path.join(SUM, 'subset_mc_wis_horizon_agg.csv'))
 
-print("\n=== Horizon-level (mean across MC × seasons) ===")
+print("\n=== Horizon-level (mean across MC x seasons) ===")
 print(h_agg.to_string())
 
 # Win rate

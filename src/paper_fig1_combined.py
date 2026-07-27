@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Paper Figure 1 (combined) — 3 hospitalization seasons x 2 columns:
+Paper Figure 1 (combined) - 3 hospitalization seasons x 2 columns:
   Left column  : per-season error trajectory (twin-axis: ground truth + relative error)
   Right column : per-season PCoA (classical/metric MDS on Euclidean distances)
                  with a synthetic PERFECT (error=0) reference point
@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from config import DATA_DIR  # noqa: E402
 
 try:
-    import umap  # noqa: E402  (legacy import; figure now uses PCoA — kept for back-compat)
+    import umap  # noqa: E402  (legacy import; figure now uses PCoA - kept for back-compat)
 except Exception:
     umap = None
 
@@ -298,8 +298,8 @@ for row_i, season in enumerate(hosp_seasons):
         max_ry = max(abs(emb[i, 1] - cy) for i in range(n_real)) or 1.0
         rx = max(max_rx * 1.9, 0.7)
         ry = max(max_ry * 1.6, 0.6)
-        # Set axes wide enough to include every point — including PERFECT,
-        # which in PCoA can sit far from the model cloud — plus the label ring.
+        # Set axes wide enough to include every point - including PERFECT,
+        # which in PCoA can sit far from the model cloud - plus the label ring.
         xs = np.concatenate([emb[:, 0], [cx - 1.55 * rx, cx + 1.55 * rx]])
         ys = np.concatenate([emb[:, 1], [cy - 1.45 * ry, cy + 1.45 * ry]])
         padx = 0.06 * ((xs.max() - xs.min()) or 1.0)
@@ -370,7 +370,7 @@ for row_i, season in enumerate(hosp_seasons):
               transform=ax_u.transAxes,
               fontsize=14, fontweight="bold", va="top", ha="left")
 
-# Shared legend at the top — split into two rows for readability
+# Shared legend at the top - split into two rows for readability
 legend_left = [
     Line2D([0], [0], color=C_TRUTH, linewidth=1.5, label="Ground truth"),
     Line2D([0], [0], color=C_AVG, linewidth=2.0, label="Mean ensemble error"),

@@ -48,7 +48,7 @@ for truth, col in [('A: vs FIRST-RELEASE','y_first'), ('B: vs FINALIZED','y_fina
     for nm in ['noclip','clip']:
         Qc = np.maximum.accumulate(np.clip(Qo+M[f'corr_{nm}'].values[:,None],0,None),axis=1)
         res[nm] = (wis(Qc,y), np.abs(Qc[:,MED]-y))
-    print(f"\n=== {truth} — pooled imp% vs FE ===")
+    print(f"\n=== {truth} - pooled imp% vs FE ===")
     print("       WIS_noclip  WIS_clipK1    MAE_noclip  MAE_clipK1")
     for h in [0,1,2,3]:
         mk = (M.horizon==h).values

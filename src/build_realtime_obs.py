@@ -24,7 +24,7 @@ FIPS = {'01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO',
 ABBR2FIPS = {v: k for k, v in FIPS.items()}
 ABBR2FIPS['US'] = 'US'
 
-# ── Delphi: first-release (min issue) + finalized (max issue) per (geo, epiweek)
+# -- Delphi: first-release (min issue) + finalized (max issue) per (geo, epiweek)
 d = pd.read_parquet(os.path.join(D, 'nhsn_realtime.parquet')).sort_values('issue')
 agg = d.groupby(['geo_value', 'time_value']).agg(
     first_release=('value', 'first'), first_issue=('issue', 'first'),
@@ -46,7 +46,7 @@ print(f"realtime_obs: {len(obs)} rows, {obs.location.nunique()} locations, "
 print(f"backfill: median first->final change = "
       f"{((obs.finalized - obs.first_release) / obs.first_release.clip(lower=1) * 100).median():.1f}%")
 
-# ── verify coverage vs hospi forecast targets for the NHSN seasons
+# -- verify coverage vs hospi forecast targets for the NHSN seasons
 f = pd.read_parquet(os.path.join(D, 'all_forecasts_with_errors.parquet'),
                     columns=['model', 'reference_date', 'horizon', 'target_end_date',
                              'location', 'forecast_median', 'target_value'])
