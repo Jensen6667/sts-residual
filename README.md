@@ -15,7 +15,8 @@ WIS, MAE and interval coverage.
 
 - Preprint of the first version: https://doi.org/10.64898/2026.07.20.26358508 (medRxiv)
 - Data archive (model outputs and result tables of the paper): https://doi.org/10.5281/zenodo.24851435
-- Archived copy of this code: every release is archived in Zenodo; the record of the data archive links to it
+- Archived copy of this code: https://doi.org/10.5281/zenodo.24869464 (all releases; release v1.0.0 is
+  https://doi.org/10.5281/zenodo.24869465)
 
 This release is the code of the revised manuscript.
 
