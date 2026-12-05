@@ -17,7 +17,7 @@ import pandas as pd
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from config import MODELS, DATA_DIR, RAW_OUT, TARGET_FILE
+from config import MODELS, TARGET_MODELS, TARGET_POOL, DATA_DIR, RAW_OUT, TARGET_FILE
 
 QUANTILE_LEVELS = [
     '0.01', '0.025', '0.05', '0.1', '0.15', '0.2', '0.25',
@@ -91,7 +91,8 @@ wide.rename(columns=q_cols, inplace=True)
 q_col_names = [f"q{q}" for q in QUANTILE_LEVELS if q in q_cols]
 
 # Compute ensemble mean for each quantile
-print("[3/3] Computing ensemble quantile averages...")
+print(f"[3/3] Computing ensemble quantile averages over {TARGET_POOL} = {len(TARGET_MODELS)} models...")
+wide = wide[wide["model"].isin(TARGET_MODELS)]
 ensemble = wide.groupby(
     ["reference_date", "horizon", "target_end_date", "location"]
 )[q_col_names].mean().reset_index()

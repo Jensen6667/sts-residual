@@ -6,7 +6,7 @@ __pycache__/
 .venv/
 venv/
 
-# Secrets / credentials — NEVER commit
+# Secrets / credentials - never commit
 .env
 *.key
 *.pem
@@ -33,3 +33,10 @@ figures/*.svg
 # OS
 .DS_Store
 Thumbs.db
+
+# Results and logs written by the scripts (the archived results are in the Zenodo data record)
+src/report/
+src/logs_reproduce/
+src/logs/
+src/pylibs/
+*.zip

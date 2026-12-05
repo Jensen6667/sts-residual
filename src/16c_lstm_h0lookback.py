@@ -24,12 +24,24 @@ import matplotlib.pyplot as plt
 from epiweeks import Week
 
 sys.path.insert(0, os.path.dirname(__file__))
-from config import MODELS, DATA_DIR, assign_scale
+from config import MODELS, TARGET_MODELS, TARGET_POOL, DATA_DIR, assign_scale
+from config import BASE_MODELS, FEATURE_MODELS, EXTRA_LAG, EXTRA_FEATS, CORR_DIR, static_feats, to_space, time_key, DATA_FILE, train_locs
 
-OUT_DIR = os.path.join(os.path.dirname(__file__), 'correction')
+OUT_DIR = CORR_DIR
 os.makedirs(OUT_DIR, exist_ok=True)
 
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
+# Reproducibility (R1#4 / R2#7): deterministic seeds; STS_SEED selects the replicate.
+import random as _random
+SEED = int(os.environ.get("STS_SEED", "0"))
+_random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED); torch.cuda.manual_seed_all(SEED)
+torch.backends.cudnn.deterministic = True; torch.backends.cudnn.benchmark = False
+print(f"  [seed] STS_SEED={SEED}")
+# Cross-validation mode (R1#2 / R2#8): loso = leave-one-season-out (v1); forward = train on earlier seasons only.
+CV_MODE = os.environ.get("STS_CV_MODE", "loso")
+assert CV_MODE in ("loso", "forward"), CV_MODE
+print(f"  [cv] STS_CV_MODE={CV_MODE}")
+
 print(f"Device: {DEVICE}")
 
 # ============================================================
@@ -37,7 +49,8 @@ print(f"Device: {DEVICE}")
 # ============================================================
 print("[1/5] Loading data...")
 t0 = time.time()
-df = pd.read_parquet(os.path.join(DATA_DIR, 'all_forecasts_with_errors.parquet'))
+df = pd.read_parquet(os.path.join(DATA_DIR, DATA_FILE))
+df = to_space(df)
 df['reference_date'] = pd.to_datetime(df['reference_date'])
 df['target_end_date'] = pd.to_datetime(df['target_end_date'])
 df['epiweek'] = df['target_end_date'].apply(lambda d: Week.fromdate(d.date()).week)
@@ -48,11 +61,13 @@ def assign_season(date):
     else: return f"{date.year}-{date.year-2000:02d}"
 
 df['season'] = df['reference_date'].apply(assign_season)
+df = time_key(df)
 seasons = sorted(df['season'].unique())
 
-INPUT_MODELS = [m for m in MODELS if m != 'FluSight-ensemble']
+INPUT_MODELS = list(FEATURE_MODELS)
+print(f"  [target pool] {TARGET_POOL}: base = mean of {len(BASE_MODELS)} model(s) {BASE_MODELS if len(BASE_MODELS) < 8 else ''}; {len(INPUT_MODELS)} residual features")
 
-ens = df.groupby(['reference_date', 'horizon', 'location', 'season']).agg(
+ens = df[df['model'].isin(BASE_MODELS)].groupby(['reference_date', 'horizon', 'location', 'season']).agg(
     ensemble_mean=('forecast_median', 'mean'),
     target_value=('target_value', 'first'),
     epiweek=('epiweek', 'first'),
@@ -76,6 +91,24 @@ merged['ew_cos'] = np.cos(2 * np.pi * merged['epiweek'] / 52)
 
 FEATURE_COLS = [f'{m}_rel' for m in INPUT_MODELS] + ['rel_error', 'ew_sin', 'ew_cos']
 N_FEATURES = len(FEATURE_COLS)
+if os.environ.get('STS_INTENSITY_FEATS') == '1':
+    from config import intensity_feats
+    _ifeat = intensity_feats(ens)
+    merged = merged.merge(_ifeat, on=['location', 'season', 'reference_date'], how='left')
+    merged['f_level'] = merged['f_level'].fillna(0.0)
+    merged['f_growth'] = merged['f_growth'].fillna(0.0)
+    FEATURE_COLS = FEATURE_COLS + ['f_level', 'f_growth']
+    N_FEATURES = len(FEATURE_COLS)
+    print(f"  [intensity feats ON] N_FEATURES = {N_FEATURES}")
+SFEAT = static_feats(df, ens)
+SF_LOOKUP = None
+if SFEAT is not None:
+    SF_LOOKUP = {(l, r, int(h)): v for l, r, h, v in zip(SFEAT['location'], SFEAT['reference_date'], SFEAT['horizon'],
+                                                         SFEAT[EXTRA_FEATS].values.astype(np.float32))}
+    N_FEATURES += len(EXTRA_FEATS)
+    print(f"  [static feats ON] {EXTRA_FEATS} -> N_FEATURES = {N_FEATURES}")
+if EXTRA_LAG:
+    print(f"  [extra lag] windows end {EXTRA_LAG} week(s) earlier")
 print(f"  Features: {N_FEATURES}, Rows: {len(merged):,}")
 
 # ============================================================
@@ -108,10 +141,18 @@ def build_sequences(full_data, target_h, lookback):
             T = row['reference_date']
             # Find the most recent L h=0 rows BEFORE T (strict <)
             sel = np.where(h0_dates < T)[0]
+            if EXTRA_LAG:
+                sel = sel[:max(len(sel) - EXTRA_LAG, 0)]
             if len(sel) < lookback:
                 continue
             sel_idx = sel[-lookback:]
-            X_list.append(h0_feats[sel_idx])
+            xw = h0_feats[sel_idx]
+            if SF_LOOKUP is not None:
+                sv = SF_LOOKUP.get((loc, T, int(target_h)))
+                if sv is None:
+                    sv = np.zeros(len(EXTRA_FEATS), dtype=np.float32)
+                xw = np.concatenate([xw, np.tile(sv, (lookback, 1))], axis=1)
+            X_list.append(xw)
             y_list.append(row['rel_error'])
             meta_list.append({
                 'location': loc, 'horizon': target_h, 'season': row['season'],
@@ -226,8 +267,14 @@ for config_name, model_cls, model_kwargs, lookbacks, n_epochs in CONFIGS:
             # h0 lookback: pass the FULL data + target horizon h
             X_all, y_all, meta_all = build_sequences(merged, h, lb)
 
-            train_mask = np.array([m['season'] != test_season for m in meta_all])
-            test_mask = ~train_mask
+            if CV_MODE == 'forward':
+                train_mask = np.array([m['season'] < test_season for m in meta_all])
+            else:
+                train_mask = np.array([m['season'] != test_season for m in meta_all])
+            test_mask = np.array([m['season'] == test_season for m in meta_all])
+            _tl = train_locs()
+            if _tl is not None:
+                train_mask = train_mask & np.array([m['location'] in _tl for m in meta_all])
 
             if train_mask.sum() < 10 or test_mask.sum() < 5:
                 continue

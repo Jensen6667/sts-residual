@@ -21,6 +21,8 @@ def cell(v, bold):
 
 
 for ds_csv, ds_tex in [('Hospi', 'hospitalization'), ('ILI', 'ILI')]:
+    if ds_csv not in pv.index.get_level_values(0):
+        continue
     sub = pv.loc[ds_csv]
     mx = {c: sub[c].max() for c in COLS}
     print(rf"\multirow{{7}}{{*}}{{{ds_tex}}}")

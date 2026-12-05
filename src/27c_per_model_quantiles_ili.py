@@ -17,11 +17,9 @@ import os, sys, json, glob, time
 sys.stdout.reconfigure(line_buffering=True)
 import pandas as pd
 import numpy as np
+from epiweeks import Year
 
-COMP_DIR = os.environ.get(
-    "STS_ILI_COMPONENT_DIR",
-    os.path.join(os.path.dirname(__file__), "..", "data", "cdc-flusight-ensemble",
-                 "model-forecasts", "component-models"))
+COMP_DIR = os.environ.get("STS_ILI_COMPONENT_DIR", os.path.join(os.environ.get("STS_ILI_ARCHIVE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "cdc-flusight-ensemble")), "model-forecasts", "component-models"))
 OUT_DIR = os.path.join(os.path.dirname(__file__), 'old_flusight')
 
 QL = np.array([0.01, 0.025, 0.05, 0.1, 0.15, 0.2, 0.25,
@@ -40,7 +38,9 @@ def ew_to_season(ew, y):
     return None
 
 def ew_to_model_week(ew, y):
-    return ew if ew >= 40 else ew + 52
+    # week number within the season as in the archive (Model.Week): the weeks after New Year continue from the last
+    # MMWR week of the first calendar year, which has 53 weeks in 2014 and 52 in the other seasons
+    return ew if ew >= 40 else ew + Year(y - 1).totalweeks()
 
 def bins_to_q(starts, ends, probs, levels):
     cdf = np.concatenate([[0], np.cumsum(probs)])

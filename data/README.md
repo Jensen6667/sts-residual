@@ -1,37 +1,49 @@
-# Data sources
+# Inputs
 
-All inputs are **public third-party data that we do not redistribute**. Fetch each source and
-place it under this `data/` directory (or point the environment variables in `src/config.py`
-at your own locations). Nothing in this folder is committed except this README.
+The analysis reads public data maintained by other groups. `bash fetch_inputs.sh` (repository root) puts them in
+this folder at the versions used in the paper; the versions are listed in `SNAPSHOTS.md`. Nothing in this folder
+is committed except this file.
 
-## 1. Influenza hospitalization forecasts: CDC FluSight
-- Component-model probabilistic forecasts, seasons 2023-24 to 2025-26, 53 locations, horizons 0-3.
-- Source: **CDC FluSight forecast hub**, https://github.com/cdcepi/FluSight-forecast-hub
-- Ground-truth weekly admissions: NHSN, distributed via HealthData.gov and mirrored in the
-  hub's `target-data/`.
-- Used by `01_build_error_matrix.py`, which expects the raw forecasts under `data/raw_out/`
-  and the target file at `data/target-hospital-admissions.csv`
-  (override with `STS_RAW_OUT` / `STS_TARGET_FILE`).
+```
+data/
+  FluSight-forecast-hub/            cdcepi/FluSight-forecast-hub at the pinned commit: model-output/, target-data/
+  target-hospital-admissions.csv    the hub's target file as released on 21 October 2026
+  hub_2026-27/                      hub files of the 2026-27 season: our two models and target-data/time-series.csv
+  Flusight-forecast-data/           first FluSight hub (2021-22, 2022-23): seven models and the truth file
+  cdc-flusight-ensemble/            FluSight Network archive: scores/ and the constant-weight ensemble
+                                    (with `ili-components`: the forecast files of the component models)
+  cb_2021_us_state_20m.zip          US Census state boundaries
+```
 
-## 2. Influenza-like illness (ILI) forecasts: FluSight Network
-- 21 component models, seasons 2010-11 to 2016-17, 11 HHS regions; the constant-weight (CW) ensemble.
-- Source: **FluSight Network `cdc-flusight-ensemble` archive**,
-  https://github.com/FluSightNetwork/cdc-flusight-ensemble
-- Files used:
-  - `scores/point_ests.csv` → `40_old_subset_mc.py`  (env `STS_ILI_POINT_ESTS`)
-  - `writing/comparison/data/lagged_truth.rds` → `51_backfill.py`
-    (first-released vs final wILI; env `STS_ILI_LAGGED_TRUTH`)
+Any of these can live elsewhere: set the environment variable given in `src/config.py` (`STS_HUB_CLONE`,
+`STS_RAW_OUT`, `STS_TARGET_FILE`, `STS_HUB_LIVE`, `STS_HUB1_CLONE`, `STS_ILI_ARCHIVE`).
 
-## 3. NHSN admissions revision history: Delphi Epidata (real-time / backfill robustness)
-- First-released vs finalized weekly admissions for 2024-25 and 2025-26.
-- Source: **Delphi Epidata API** (covidcast; data source `nhsn`, signal
-  `confirmed_admissions_flu_ew`).
-- Fetch with:
-  ```bash
-  DELPHI_API_KEY=<your key> python src/pull_delphi_nhsn.py
-  ```
-  Register a free key at https://cmu-delphi.github.io/delphi-epidata/api/api_keys.html
-  (keyless works but is rate-limited to ~60 requests/hour). Output:
-  `data/nhsn_realtime.{csv,parquet}`.
+## Sources and licences
 
-These are all third-party datasets, subject to their providers' own terms of use.
+1. **Influenza hospitalization forecasts, 2023-24 to 2025-26, and the 2026-27 files.** CDC FluSight forecast hub,
+   https://github.com/cdcepi/FluSight-forecast-hub . Forecasts are licensed by each team in
+   `model-metadata/<model>.yml`; the twelve models analysed in the paper are CC BY 4.0.
+2. **Observed hospital admissions.** National Healthcare Safety Network (NHSN) weekly admissions, as distributed
+   in the hub's `target-data/` folder.
+3. **Hospitalization forecasts of 2021-22 and 2022-23.** First FluSight hub,
+   https://github.com/cdcepi/Flusight-forecast-data . CC BY 4.0 unless a team's metadata file states otherwise;
+   the seven models read here are CC BY 4.0.
+4. **ILI forecasts, 2010-11 to 2016-17.** FluSight Network archive,
+   https://github.com/FluSightNetwork/cdc-flusight-ensemble (branch `first-papers`). The forecasts are distributed
+   under CC BY-NC-SA 4.0 (`guidelines.md` of the archive).
+5. **NHSN admissions as first released.** Delphi Epidata API, COVIDcast endpoint, source `nhsn`, signal
+   `confirmed_admissions_flu_ew`. The table pulled for the paper is in the data archive
+   (`src/data/nhsn_realtime.csv`). To pull it again:
+   ```
+   cd src
+   DELPHI_API_KEY=<your key> python pull_delphi_nhsn.py
+   ```
+   A key is free (https://cmu-delphi.github.io/delphi-epidata/api/api_keys.html); without one the API allows about
+   60 requests per hour. The API serves the current state of its database, so a new pull is not guaranteed to
+   equal the table pulled on 17 June 2026.
+6. **State boundaries.** US Census Bureau cartographic boundary file,
+   https://www2.census.gov/geo/tiger/GENZ2021/shp/cb_2021_us_state_20m.zip (public domain), for the maps of
+   Fig. 3. Without a local copy the figure script reads it from the Census server.
+
+The forecast files stay under the licences of their providers and are not redistributed with this code or with
+the data archive.

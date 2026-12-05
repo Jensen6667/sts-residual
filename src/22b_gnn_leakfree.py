@@ -28,12 +28,27 @@ import matplotlib.pyplot as plt
 from epiweeks import Week
 
 sys.path.insert(0, os.path.dirname(__file__))
-from config import MODELS, DATA_DIR, assign_scale
+from config import MODELS, TARGET_MODELS, TARGET_POOL, DATA_DIR, assign_scale
+from config import BASE_MODELS, FEATURE_MODELS, EXTRA_LAG, EXTRA_FEATS, CORR_DIR, static_feats, to_space, time_key, DATA_FILE, train_locs
 
-OUT_DIR = os.path.join(os.path.dirname(__file__), 'correction')
+OUT_DIR = CORR_DIR
 os.makedirs(OUT_DIR, exist_ok=True)
 
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
+# Reproducibility (R1#4 / R2#7): deterministic seeds; STS_SEED selects the replicate.
+import random as _random
+SEED = int(os.environ.get("STS_SEED", "0"))
+_random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED); torch.cuda.manual_seed_all(SEED)
+torch.backends.cudnn.deterministic = True; torch.backends.cudnn.benchmark = False
+print(f"  [seed] STS_SEED={SEED}")
+# Cross-validation mode (R1#2 / R2#8): loso = leave-one-season-out (v1); forward = train on earlier seasons only.
+CV_MODE = os.environ.get("STS_CV_MODE", "loso")
+assert CV_MODE in ("loso", "forward"), CV_MODE
+# STS_GNN_CONFIG=GAT_1L_h32 runs and saves that architecture only (the manuscript's GAT) instead of selecting the best
+# of the four configs by their LOSO test improvement.
+GNN_CONFIG = os.environ.get("STS_GNN_CONFIG", "")
+print(f"  [cv] STS_CV_MODE={CV_MODE}  STS_GNN_CONFIG={GNN_CONFIG or '(select best of 4 on test folds)'}")
+
 print(f"Device: {DEVICE}")
 
 # ============================================================
@@ -121,7 +136,8 @@ def build_adjacency_mask(locations):
 print("[1/5] Loading data...")
 t0 = time.time()
 
-df = pd.read_parquet(os.path.join(DATA_DIR, 'all_forecasts_with_errors.parquet'))
+df = pd.read_parquet(os.path.join(DATA_DIR, DATA_FILE))
+df = to_space(df)
 df['reference_date'] = pd.to_datetime(df['reference_date'])
 df['target_end_date'] = pd.to_datetime(df['target_end_date'])
 df['epiweek'] = df['target_end_date'].apply(lambda d: Week.fromdate(d.date()).week)
@@ -132,11 +148,13 @@ def assign_season(date):
     else: return f"{date.year}-{date.year-2000:02d}"
 
 df['season'] = df['reference_date'].apply(assign_season)
+df = time_key(df)
 seasons = sorted(df['season'].unique())
 
-INPUT_MODELS = [m for m in MODELS if m != 'FluSight-ensemble']
+INPUT_MODELS = list(FEATURE_MODELS)
+print(f"  [target pool] {TARGET_POOL}: base = mean of {len(BASE_MODELS)} model(s) {BASE_MODELS if len(BASE_MODELS) < 8 else ''}; {len(INPUT_MODELS)} residual features")
 
-ens = df.groupby(['reference_date', 'horizon', 'location', 'season']).agg(
+ens = df[df['model'].isin(BASE_MODELS)].groupby(['reference_date', 'horizon', 'location', 'season']).agg(
     ensemble_mean=('forecast_median', 'mean'),
     target_value=('target_value', 'first'),
     epiweek=('epiweek', 'first'),
@@ -160,8 +178,27 @@ merged['ew_cos'] = np.cos(2 * np.pi * merged['epiweek'] / 52)
 
 FEATURE_COLS = [f'{m}_rel' for m in INPUT_MODELS] + ['rel_error', 'ew_sin', 'ew_cos']
 N_FEATURES = len(FEATURE_COLS)
+if os.environ.get('STS_INTENSITY_FEATS') == '1':
+    from config import intensity_feats
+    _ifeat = intensity_feats(ens)
+    merged = merged.merge(_ifeat, on=['location', 'season', 'reference_date'], how='left')
+    merged['f_level'] = merged['f_level'].fillna(0.0)
+    merged['f_growth'] = merged['f_growth'].fillna(0.0)
+    FEATURE_COLS = FEATURE_COLS + ['f_level', 'f_growth']
+    N_FEATURES = len(FEATURE_COLS)
+    print(f"  [intensity feats ON] N_FEATURES = {N_FEATURES}")
 
 merged = merged[merged['horizon'].isin([0, 1, 2, 3])]
+N_BASE_FEATURES = N_FEATURES
+SFEAT = static_feats(df, ens)
+SF_LOOKUP = None
+if SFEAT is not None:
+    SF_LOOKUP = {(l, r, int(h)): v for l, r, h, v in zip(SFEAT['location'], SFEAT['reference_date'], SFEAT['horizon'],
+                                                         SFEAT[EXTRA_FEATS].values.astype(np.float32))}
+    N_FEATURES += len(EXTRA_FEATS)
+    print(f"  [static feats ON] {EXTRA_FEATS} -> N_FEATURES = {N_FEATURES}")
+if EXTRA_LAG:
+    print(f"  [extra lag] windows end {EXTRA_LAG} week(s) earlier")
 LOCATIONS = sorted(merged['location'].unique())
 N_LOCATIONS = len(LOCATIONS)
 loc_to_idx = {loc: i for i, loc in enumerate(LOCATIONS)}
@@ -216,7 +253,7 @@ def build_graph_sequences(data, lookback):
         n_dates = len(full_dates)
         # LEAK-FREE: shift lookback by (h+1) issue dates so every lookback
         # row's target_week is observable at the current issue date.
-        shift = int(h) + 1
+        shift = int(h) + 1 + EXTRA_LAG
         start_t = lookback + shift - 1
         for t in range(start_t, n_dates):
             X_graph = np.zeros((N_LOCATIONS, lookback, N_FEATURES), dtype=np.float32)
@@ -224,7 +261,11 @@ def build_graph_sequences(data, lookback):
             for i, loc in enumerate(LOCATIONS):
                 lo = t - shift - lookback + 1
                 hi = t - shift + 1
-                X_graph[i] = loc_features[loc][lo:hi]
+                X_graph[i, :, :N_BASE_FEATURES] = loc_features[loc][lo:hi]
+                if SF_LOOKUP is not None:
+                    sv = SF_LOOKUP.get((loc, pd.Timestamp(full_dates[t]), int(h)))
+                    if sv is not None:
+                        X_graph[i, :, N_BASE_FEATURES:] = sv
                 y_graph[i] = loc_targets[loc][t]
 
             X_list.append(X_graph)
@@ -415,6 +456,10 @@ class LSTM_GAT_Model(nn.Module):
 # 5. Training and evaluation
 # ============================================================
 def train_gnn(model, X_train, y_train, A, epochs=300, lr=1e-3, batch_size=32):
+    _tl = train_locs()
+    node_w = None
+    if _tl is not None:
+        node_w = torch.FloatTensor([1.0 if loc in _tl else 0.0 for loc in LOCATIONS]).to(DEVICE)
     X_t = torch.FloatTensor(X_train).to(DEVICE)
     y_t = torch.FloatTensor(y_train).to(DEVICE)
     loader = DataLoader(TensorDataset(X_t, y_t), batch_size=batch_size, shuffle=True)
@@ -425,7 +470,10 @@ def train_gnn(model, X_train, y_train, A, epochs=300, lr=1e-3, batch_size=32):
         total_loss = 0
         for bx, by in loader:
             pred = model(bx, A)
-            loss = nn.MSELoss()(pred, by)
+            if node_w is None:
+                loss = nn.MSELoss()(pred, by)
+            else:
+                loss = (((pred - by) ** 2) * node_w).sum() / (node_w.sum() * len(bx))
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
@@ -458,6 +506,9 @@ CONFIGS = [
 ]
 
 print(f"\n[2/5] Building graph sequences (lookback={LOOKBACK})...")
+if GNN_CONFIG:
+    CONFIGS = [c for c in CONFIGS if c[0] == GNN_CONFIG]
+    assert CONFIGS, f'unknown STS_GNN_CONFIG {GNN_CONFIG}'
 X_all, y_all, meta_all = build_graph_sequences(merged, LOOKBACK)
 print(f"  Total graph samples: {len(X_all)}")
 print(f"  X shape: {X_all.shape}, y shape: {y_all.shape}")
@@ -481,8 +532,11 @@ for config_name, model_cls, config_kwargs in CONFIGS:
     config_results = []
 
     for test_season in seasons:
-        train_mask = np.array([m['season'] != test_season for m in meta_all])
-        test_mask = ~train_mask
+        if CV_MODE == 'forward':
+            train_mask = np.array([m['season'] < test_season for m in meta_all])
+        else:
+            train_mask = np.array([m['season'] != test_season for m in meta_all])
+        test_mask = np.array([m['season'] == test_season for m in meta_all])
 
         if train_mask.sum() < 10 or test_mask.sum() < 5:
             continue
@@ -542,9 +596,11 @@ print(f"\n{'='*60}")
 print("[4/5] SUMMARY")
 print(f"{'='*60}")
 
-# Load previous best for comparison
-prev_tuned = pd.read_csv(os.path.join(OUT_DIR, 'best_tuned_results.csv'))
-prev_tuned['reference_date'] = pd.to_datetime(prev_tuned['reference_date'])
+# First-version LSTM results (16_lstm_tuning.py), used only for the printed comparison below; skipped if the file is absent
+_prev_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'correction', 'best_tuned_results.csv')
+prev_tuned = pd.read_csv(_prev_path) if os.path.exists(_prev_path) else None
+if prev_tuned is not None:
+    prev_tuned['reference_date'] = pd.to_datetime(prev_tuned['reference_date'])
 
 print(f"\n  {'Config':<22s} {'h0':>8s} {'h1':>8s} {'h2':>8s} {'h3':>8s}")
 print("  " + "-" * 54)
@@ -590,7 +646,7 @@ if summary_rows:
 
     best_gnn_df = all_config_results[best_gnn_name]
 
-    for method_name, method_df in [('LSTM_tuned', prev_tuned), (f'GNN ({best_gnn_name})', best_gnn_df)]:
+    for method_name, method_df in ([('LSTM_tuned', prev_tuned)] if prev_tuned is not None else []) + [(f'GNN ({best_gnn_name})', best_gnn_df)]:
         vals = []
         for h in [0, 1, 2, 3]:
             hd = method_df[method_df['horizon'] == h]

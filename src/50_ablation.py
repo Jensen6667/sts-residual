@@ -11,7 +11,9 @@ used in 53_honest_blend_eval.py, pooled over all location-weeks. The "Full"
 config therefore reproduces the headline perf tables S4/S5.
 
 Leak-free sources: correction/blend_3way_results_honest.csv (hospi),
-old_flusight/blend_3way_honest.csv (ILI).
+old_flusight/blend_3way_honest.csv (ILI). The ILI block applies the overcorrection
+safeguard of the paper (_ili_blend.py): weights are selected on the unclipped
+branches and every configuration is scored with the branches limited to +-1.
 
 Output: report/ablation_results.csv + printout.
 """
@@ -20,6 +22,8 @@ import numpy as np
 import pandas as pd
 import warnings
 warnings.filterwarnings('ignore')
+
+from _ili_blend import load_ili_blend
 
 BASE = os.path.dirname(__file__)
 OUT_CSV = os.path.join(BASE, 'report', 'ablation_results.csv')
@@ -57,13 +61,18 @@ def run_dataset(tag, merged, season_col):
     cT = merged['lstm_correction'].fillna(0).values.astype(float)
     cG = merged['gat_correction'].fillna(0).values.astype(float)
     cB = merged['blend_correction'].fillna(0).values.astype(float)
+    # With the overcorrection safeguard (ILI block) the weights are selected on the unclipped branches (columns *_raw)
+    # and the test season is scored with the clipped ones, as in the main pipeline.
+    raw = {c: merged[c + '_raw'].fillna(0).values.astype(float) if c + '_raw' in merged.columns else v
+           for c, v in [('hybrid_correction', cS), ('lstm_correction', cT), ('gat_correction', cG)]}
     y = merged['target_value'].values.astype(float)
     seas = merged[season_col].values
     hor = merged['horizon'].values
     mae_orig_all = np.abs(Q[:, MED] - y)
 
-    def corr_mae(idx, w):
-        c = w[0] * cS[idx] + w[1] * cT[idx] + w[2] * cG[idx]
+    def corr_mae(idx, w, select=False):
+        b = (raw['hybrid_correction'], raw['lstm_correction'], raw['gat_correction']) if select else (cS, cT, cG)
+        c = w[0] * b[0][idx] + w[1] * b[1][idx] + w[2] * b[2][idx]
         Qc = np.maximum.accumulate(np.clip(Q[idx] + c[:, None], 0, None), axis=1)
         return np.abs(Qc[:, MED] - y[idx])
 
@@ -97,7 +106,7 @@ def run_dataset(tag, merged, season_col):
                     if val_idx.size:
                         best = np.inf
                         for w in cand:
-                            mm = corr_mae(val_idx, w).mean()
+                            mm = corr_mae(val_idx, w, select=True).mean()
                             if mm < best:
                                 best, best_w = mm, w
                 per_h_corr[h].extend(corr_mae(test_idx, best_w))
@@ -112,32 +121,41 @@ def run_dataset(tag, merged, season_col):
 
 
 # -- Hospi: official ensemble = FluSight-ensemble ----------------------------
-print('=== HOSPI ===')
-bh = pd.read_csv(os.path.join(BASE, 'correction', 'blend_3way_results_honest.csv'))
-bh['reference_date'] = pd.to_datetime(bh['reference_date'])
-bh['location'] = bh['location'].astype(str).str.zfill(2)
-pmq = pd.read_parquet(os.path.join(BASE, 'data', 'per_model_quantiles.parquet'))
-fe = pmq[pmq['model'] == 'FluSight-ensemble'].copy()
-fe['reference_date'] = pd.to_datetime(fe['reference_date'])
-fe['location'] = fe['location'].astype(str).str.zfill(2)
-mh = bh[['reference_date', 'horizon', 'location', 'season', 'target_value',
-         'hybrid_correction', 'lstm_correction', 'gat_correction',
-         'blend_correction']].merge(
-    fe[['reference_date', 'horizon', 'location'] + QCOLS],
-    on=['reference_date', 'horizon', 'location'], how='inner')
+# First-version block. In the revised paper the hospitalization block of the ablation table comes from
+# _r4_ablation.sh + _r4_ablation_score.py; this block runs only if a blend file is placed at the path below.
+HOSPI_BLEND = os.path.join(BASE, 'correction', 'blend_3way_results_honest.csv')
+all_rows = []
+if os.path.exists(HOSPI_BLEND):
+    print('=== HOSPI ===')
+    bh = pd.read_csv(HOSPI_BLEND)
+    bh['reference_date'] = pd.to_datetime(bh['reference_date'])
+    bh['location'] = bh['location'].astype(str).str.zfill(2)
+    pmq = pd.read_parquet(os.path.join(BASE, 'data', 'per_model_quantiles.parquet'))
+    fe = pmq[pmq['model'] == 'FluSight-ensemble'].copy()
+    fe['reference_date'] = pd.to_datetime(fe['reference_date'])
+    fe['location'] = fe['location'].astype(str).str.zfill(2)
+    mh = bh[['reference_date', 'horizon', 'location', 'season', 'target_value',
+             'hybrid_correction', 'lstm_correction', 'gat_correction',
+             'blend_correction']].merge(
+        fe[['reference_date', 'horizon', 'location'] + QCOLS],
+        on=['reference_date', 'horizon', 'location'], how='inner')
+    all_rows += run_dataset('Hospi', mh, 'season')
+else:
+    print('=== HOSPI === skipped (no correction/blend_3way_results_honest.csv); ILI block only')
 
 # -- ILI: official ensemble = CW ---------------------------------------------
 print('=== ILI ===')
-bi = pd.read_csv(os.path.join(BASE, 'old_flusight', 'blend_3way_honest.csv'))
+bi = load_ili_blend(os.path.join(BASE, 'old_flusight', 'blend_3way_honest.csv'))   # with the overcorrection safeguard
 cw = pd.read_parquet(os.path.join(BASE, 'old_flusight', 'cdc_cw_quantiles.parquet'))
 cwq = cw[['season', 'model_week', 'location', 'horizon'] + QCOLS].drop_duplicates(
     ['season', 'model_week', 'location', 'horizon'])
 mi = bi[['season', 'model_week', 'location', 'horizon', 'target_value',
          'hybrid_correction', 'lstm_correction', 'gat_correction',
+         'hybrid_correction_raw', 'lstm_correction_raw', 'gat_correction_raw',
          'blend_correction']].merge(
     cwq, on=['season', 'model_week', 'location', 'horizon'], how='inner')
 
-all_rows = run_dataset('Hospi', mh, 'season') + run_dataset('ILI', mi, 'season')
+all_rows += run_dataset('ILI', mi, 'season')
 df_out = pd.DataFrame(all_rows)
 df_out.to_csv(OUT_CSV, index=False)
 print('Saved', OUT_CSV)

@@ -25,6 +25,7 @@ warnings.filterwarnings("ignore")
 
 sys.path.insert(0, os.path.dirname(__file__))
 from config import DATA_DIR  # noqa: E402
+from _source_data import dump  # noqa: E402
 
 try:
     import umap  # noqa: E402  (legacy import; figure now uses PCoA - kept for back-compat)
@@ -35,6 +36,12 @@ except Exception:
 # Config
 # -------------------------------------------------------------------
 HORIZON = int(os.environ.get('FIG1_HORIZON', '0'))  # 0-week-ahead by default; SI uses alt horizons
+POOL = os.environ.get('FIG1_POOL', 'all12')  # 'team9' = nine individual-team models only (R2#2), no hub products
+if POOL == 'team9':
+    from config import MODELS as _ALL, _NON_TEAM
+    KEEP = [m for m in _ALL if m not in _NON_TEAM]
+else:
+    KEEP = None
 BASE = os.path.dirname(__file__)
 OUT_DIR = os.path.join(BASE, "report")
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -46,7 +53,7 @@ C_REAL = "#377eb8"
 C_PERFECT = "#ED8D5A"  # PERFECT star (was red)
 
 # Model categorization based on FluSight Hub model-metadata YAML files.
-# (Descriptions are drawn from each model's metadata YAML in the FluSight hub.)
+# (See model-metadata/*.yml in the FluSight hub for full methods descriptions.)
 MODEL_CATEGORY = {
     "CEPH-Rtrend_fluH":   "mechanistic",
     "PSI-PROF":           "mechanistic",
@@ -67,6 +74,12 @@ CATEGORY_COLOR = {
     "hybrid":          "#DBCB92",   # sand
     "ensemble":        "#51999F",   # teal (official FluSight ensemble diamond)
 }
+CATEGORY_MARKER = {"mechanistic": "o", "statistical/ML": "o", "hybrid": "o", "ensemble": "D"}
+# Revision (R4#7, editor: colour-blind-safe figures): FIG1_STYLE=cvd uses three Okabe-Ito colours that remain distinct
+# under the common forms of colour-vision deficiency, and a different marker shape for each model class.
+if os.environ.get('FIG1_STYLE', '') == 'cvd':
+    CATEGORY_COLOR.update({"mechanistic": "#0072B2", "statistical/ML": "#F0E442", "hybrid": "#CC79A7"})
+    CATEGORY_MARKER.update({"mechanistic": "o", "statistical/ML": "s", "hybrid": "^"})
 # Short label for in-figure annotation
 SHORT_LABEL = {
     "CEPH-Rtrend_fluH":  "CEPH-Rtrend",
@@ -119,8 +132,10 @@ plt.rcParams.update({
 })
 
 
-def flu_season_week_order(ew):
-    return ew - 40 if ew >= 40 else ew + 12
+def flu_season_week_order(ew, n_first=52):
+    """Position of a forecast week on the x axis: MMWR week 40 of the first year of the season is 0. `n_first` is the
+    number of MMWR weeks of that year (52 or 53), so that a week 53 and the week 1 after it have positions of their own."""
+    return ew - 40 if ew >= 40 else ew + n_first - 40
 
 
 def assign_season(ref_date):
@@ -146,7 +161,12 @@ df_new["season"] = df_new["reference_date"].apply(assign_season)
 df_new["epiweek"] = df_new["reference_date"].apply(lambda x: epiweek_from_date(x.date()))
 
 us_new = df_new[(df_new["location"] == "US") & (df_new["horizon"] == HORIZON)].copy()
-us_new["season_week"] = us_new["epiweek"].apply(flu_season_week_order)
+if KEEP:
+    us_new = us_new[us_new["model"].isin(KEEP)].copy()
+# Number of MMWR weeks of the first year of every season (28 December always lies in the last MMWR week of its year):
+# 2025 has 53, so that in 2025-26 the weeks after the turn of the year are one position further to the right.
+SEASON_N_FIRST = {s: epiweek_from_date(pd.Timestamp(int(s[:4]), 12, 28).date()) for s in us_new["season"].unique()}
+us_new["season_week"] = [flu_season_week_order(ew, SEASON_N_FIRST[s]) for ew, s in zip(us_new["epiweek"], us_new["season"])]
 
 # Per-season normalization (relative error = error / mean target value of that season)
 for season in us_new["season"].unique():
@@ -163,6 +183,8 @@ n_seasons = len(hosp_seasons)
 # Load data for right column (raw error matrix, for per-season UMAP)
 # -------------------------------------------------------------------
 err_mat = pd.read_csv(os.path.join(DATA_DIR, f"us_h{HORIZON}_raw_error.csv"), index_col=0)
+if KEEP:
+    err_mat = err_mat.loc[[m for m in err_mat.index if m in KEEP]]
 err_dates = pd.to_datetime(err_mat.columns)
 models_ordered = err_mat.index.tolist()
 
@@ -184,10 +206,22 @@ def per_season_pcoa(season_label):
                             index=["PERFECT (error=0)"],
                             columns=sub_mat.columns)
     aug = pd.concat([sub_mat, zero_row])
-    X = SimpleImputer(strategy="constant", fill_value=0.0).fit_transform(aug.values)
-
-    # Classical PCoA: double-center the squared Euclidean distance matrix.
-    D2 = squareform(pdist(X, metric="euclidean")) ** 2
+    n_miss = int(np.isnan(sub_mat.values.astype(float)).sum())
+    print(f"  {season_label} h{HORIZON}: {sub_mat.shape[0]} models x {sub_mat.shape[1]} weeks, missing (model, week) cells: {n_miss}")
+    if os.environ.get('FIG1_PAIRWISE', '0') == '1':
+        # Revision (R2#3, R4#6): weeks in which a model did not submit are excluded pairwise (mean squared difference
+        # over the common weeks, rescaled to the season length) instead of being set to zero error.
+        A = aug.values.astype(float)
+        nA = A.shape[0]
+        D2 = np.zeros((nA, nA))
+        for i in range(nA):
+            for j in range(i + 1, nA):
+                ok = ~np.isnan(A[i]) & ~np.isnan(A[j])
+                D2[i, j] = D2[j, i] = (np.mean((A[i, ok] - A[j, ok]) ** 2) * A.shape[1]) if ok.any() else 0.0
+    else:
+        X = SimpleImputer(strategy="constant", fill_value=0.0).fit_transform(aug.values)
+        # Classical PCoA: double-center the squared Euclidean distance matrix.
+        D2 = squareform(pdist(X, metric="euclidean")) ** 2
     n = D2.shape[0]
     J = np.eye(n) - np.ones((n, n)) / n
     B = -0.5 * J @ D2 @ J
@@ -217,6 +251,7 @@ fig.subplots_adjust(hspace=0.32, wspace=0.34,
                     left=0.06, right=0.97, top=0.88, bottom=0.08)
 
 panel_letters = ["A", "B", "C", "D", "E", "F"]
+sd_lines, sd_points = [], []  # source data of the left and of the right panels, written at the end of the script
 
 for row_i, season in enumerate(hosp_seasons):
     # --- Left: error trajectory ---
@@ -229,6 +264,7 @@ for row_i, season in enumerate(hosp_seasons):
                     color=C_TRUTH, alpha=0.08, zorder=0)
     ax.plot(gt_by_ew.index, gt_by_ew.values, color=C_TRUTH,
             linewidth=1.5, zorder=1)
+    lines = [("Ground truth", "", "weekly hospital admissions", gt_by_ew)]  # source data: every line of the panel
     ax.set_ylabel("Hosp. (weekly)", color=C_TRUTH, fontsize=11)
     ax.tick_params(axis="y", labelcolor=C_TRUTH)
 
@@ -238,14 +274,17 @@ for row_i, season in enumerate(hosp_seasons):
         by_ew = sm.groupby("season_week")["rel_error"].mean().sort_index()
         ax2.plot(by_ew.index, by_ew.values, color=C_MODEL,
                  alpha=0.65, linewidth=0.85, zorder=2)
+        lines.append(("Individual model error", m, "relative error", by_ew))
     avg_by_ew = sub.groupby("season_week")["rel_error"].mean().sort_index()
     ax2.plot(avg_by_ew.index, avg_by_ew.values, color=C_AVG,
              linewidth=2.0, zorder=4)
+    lines.append(("Mean ensemble error", "", "relative error", avg_by_ew))
     ax2.axhline(0, color="gray", linewidth=0.3, linestyle="--", zorder=1)
     ax2.set_ylabel("Relative error", color=C_AVG, fontsize=11)
     ax2.tick_params(axis="y", labelcolor=C_AVG)
 
-    ax.set_xticks(ew_ticks)
+    shift = SEASON_N_FIRST[season] - 52  # the ticks after the turn of the year move with the weeks (see SEASON_N_FIRST)
+    ax.set_xticks([t + shift if t >= 13 else t for t in ew_ticks])
     ax.set_xticklabels([ew_labels_map.get(t, "") for t in ew_ticks], fontsize=10)
     if row_i == n_seasons - 1:
         ax.set_xlabel("Epiweek (flu season order)")
@@ -256,6 +295,13 @@ for row_i, season in enumerate(hosp_seasons):
     ax.text(-0.16, 1.10, panel_letters[row_i],
             transform=ax.transAxes,
             fontsize=14, fontweight="bold", va="top", ha="left")
+
+    # Source data of the left panel: one row per point of every line, with the forecast week drawn at its position
+    wk = sub.drop_duplicates("reference_date").sort_values("reference_date").set_index("season_week")
+    assert wk.index.is_unique, "two forecast weeks share one position on the x axis"
+    wk = pd.DataFrame({"reference_date": wk["reference_date"].dt.strftime("%Y-%m-%d"), "reference_epiweek": wk["epiweek"]})
+    sd_lines.append(pd.concat([v.rename("value").reset_index().assign(series=s, model=m, unit=u) for s, m, u, v in lines])
+                    .join(wk, on="season_week").assign(panel=panel_letters[row_i], season=season, horizon=HORIZON))
 
     # --- Right: per-season PCoA (Euclidean) with PERFECT ---
     ax_u = axes[row_i, 1]
@@ -277,13 +323,19 @@ for row_i, season in enumerate(hosp_seasons):
                              linewidth=0.7, zorder=4)
             else:
                 ax_u.scatter(emb[i, 0], emb[i, 1], c=color, s=34,
-                             marker="o", edgecolors="black",
+                             marker=CATEGORY_MARKER.get(cat, "o"), edgecolors="black",
                              linewidth=0.4, zorder=3)
         # PERFECT star drawn first so model labels can refer to its
         # position when choosing direction.
         ax_u.scatter(emb[n_real, 0], emb[n_real, 1], c=C_PERFECT,
                      s=95, marker="*", edgecolors="black",
                      linewidth=0.5, zorder=3.5)
+        # Source data of the PCoA panel: the points drawn above (the models, then the error-free reference)
+        sd_points.append(pd.DataFrame({
+            "panel": panel_letters[row_i + n_seasons], "season": season, "horizon": HORIZON, "model": labels,
+            "category": [MODEL_CATEGORY.get(m, "statistical/ML") for m in labels[:n_real]] + ["reference (error = 0)"],
+            "pco1": emb[:, 0], "pco2": emb[:, 1],
+            "pco1_variance_explained_pct": pct[0], "pco2_variance_explained_pct": pct[1]}))
 
         all_pts = emb
         # ----- Non-overlapping perimeter label placement -----
@@ -380,13 +432,13 @@ legend_left = [
            markeredgecolor="black", markersize=12, label="Perfect (error=0)"),
 ]
 legend_right = [
-    Line2D([0], [0], marker="o", color="w",
+    Line2D([0], [0], marker=CATEGORY_MARKER["mechanistic"], color="w",
            markerfacecolor=CATEGORY_COLOR["mechanistic"],
            markeredgecolor="black", markersize=7, label="Mechanistic"),
-    Line2D([0], [0], marker="o", color="w",
+    Line2D([0], [0], marker=CATEGORY_MARKER["statistical/ML"], color="w",
            markerfacecolor=CATEGORY_COLOR["statistical/ML"],
            markeredgecolor="black", markersize=7, label="Statistical / ML"),
-    Line2D([0], [0], marker="o", color="w",
+    Line2D([0], [0], marker=CATEGORY_MARKER["hybrid"], color="w",
            markerfacecolor=CATEGORY_COLOR["hybrid"],
            markeredgecolor="black", markersize=7, label="Hybrid"),
     Line2D([0], [0], marker="D", color="w",
@@ -394,12 +446,14 @@ legend_right = [
            markeredgecolor="black", markersize=8,
            label="FluSight ensemble (official)"),
 ]
+if KEEP:  # nine-team variant: no hub ensemble in the panels
+    legend_right = legend_right[:-1]
 fig.legend(handles=legend_left + legend_right, fontsize=8.5,
            loc="lower center", ncol=4,
            bbox_to_anchor=(0.5, 0.93), framealpha=0.9, columnspacing=1.0,
            handletextpad=0.4)
 
-_suffix = '' if HORIZON == 0 else f'_h{HORIZON}'
+_suffix = ('' if HORIZON == 0 else f'_h{HORIZON}') + ('_team9' if KEEP else '') + ('_cvd' if os.environ.get('FIG1_STYLE', '') == 'cvd' else '')
 out_png = os.path.join(OUT_DIR, f"paper_fig1_combined{_suffix}.png")
 out_pdf = os.path.join(OUT_DIR, f"paper_fig1_combined{_suffix}.pdf")
 fig.savefig(out_png, dpi=300)
@@ -407,3 +461,12 @@ fig.savefig(out_pdf)
 print(f"Saved {out_png}")
 print(f"Saved {out_pdf}")
 plt.close(fig)
+
+# Source data of the panels (written only when STS_SOURCE_DATA=1, see _source_data.py)
+dump(out_png, "a-c", sd_lines, "A-C",
+     "Left panels, one season each. Ground truth (left axis): national weekly hospital admissions of the target week. "
+     "Errors (right axis): forecast median minus observed, divided by the season mean of the observed values, for each "
+     "model and as the mean over the models.")
+dump(out_png, "d-f", sd_points, "D-F",
+     "Right panels, one season each: principal coordinates analysis (PCoA) of the weekly national forecast errors of "
+     "the models (forecast median minus observed, in hospital admissions), with an error-free forecast as reference.")

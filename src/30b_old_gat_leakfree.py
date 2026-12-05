@@ -23,6 +23,34 @@ os.makedirs(OUT_DIR, exist_ok=True)
 
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 print(f"Device: {DEVICE}")
+# Revision (2026-11-11): seeds, forward mode, fixed configuration, separate result directory.
+import random as _random
+SEED = int(os.environ.get("STS_SEED", "0"))
+_random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED); torch.cuda.manual_seed_all(SEED)
+torch.backends.cudnn.deterministic = True; torch.backends.cudnn.benchmark = False
+CV_MODE = os.environ.get("STS_CV_MODE", "loso")
+assert CV_MODE in ("loso", "forward"), CV_MODE
+RES_DIR = os.environ.get("STS_ILI_DIR") or OUT_DIR
+os.makedirs(RES_DIR, exist_ok=True)
+print(f"  [seed] {SEED}  [cv] {CV_MODE}  [results] {RES_DIR}")
+
+
+def fold_masks(meta_all, test_season):
+    """(train, val, test) boolean masks. loso: validation = the neighbouring season (as in the submission), training = the rest.
+    forward: only seasons before the test season; validation = the latest of them when there are at least two, else none."""
+    seas = np.array([m['season'] for m in meta_all])
+    test = seas == test_season
+    if CV_MODE == 'forward':
+        earlier = [s for s in SEASONS if s < test_season]
+        if not earlier:
+            return None
+        val_season = earlier[-1] if len(earlier) >= 2 else None
+        train = np.isin(seas, earlier) & (seas != val_season)
+    else:
+        val_season = get_val_season(test_season)
+        train = (seas != test_season) & (seas != val_season)
+    val = seas == val_season if val_season is not None else np.zeros(len(seas), bool)
+    return train, val, test, val_season
 
 # ============================================================
 # 1. HHS Region adjacency
@@ -311,6 +339,10 @@ print(f"\n[3/5] Running LOSO evaluation...")
 all_config_results = {}
 summary_rows = []
 
+_FIX = os.environ.get("STS_ILI_GAT_CONFIG", "")
+if _FIX:
+    CONFIGS = [c for c in CONFIGS if c[0] == _FIX]
+    assert CONFIGS, f"unknown STS_ILI_GAT_CONFIG {_FIX}"
 for config_name, config_kwargs in CONFIGS:
     print(f"\n{'='*60}")
     print(f"Config: {config_name}")
@@ -319,18 +351,17 @@ for config_name, config_kwargs in CONFIGS:
     config_results = []
 
     for test_season in SEASONS:
-        val_season = get_val_season(test_season)
-
-        train_mask = np.array([m['season'] not in [test_season, val_season] for m in meta_all])
-        val_mask = np.array([m['season'] == val_season for m in meta_all])
-        test_mask = np.array([m['season'] == test_season for m in meta_all])
+        fm = fold_masks(meta_all, test_season)
+        if fm is None:
+            continue
+        train_mask, val_mask, test_mask, val_season = fm
 
         if train_mask.sum() < 5 or test_mask.sum() < 3:
             continue
 
         model = LSTM_GAT_Model(N_FEATURES, **config_kwargs).to(DEVICE)
         model = train_gat(model, X_all[train_mask], y_all[train_mask], A_tensor,
-                         X_all[val_mask], y_all[val_mask],
+                         X_all[val_mask] if val_mask.any() else None, y_all[val_mask] if val_mask.any() else None,
                          epochs=300, lr=1e-3, patience=30)
         preds = predict_gat(model, X_all[test_mask], A_tensor)
         counter = -preds
@@ -406,8 +437,8 @@ if summary_rows:
             best_name = cn
 
     best_df = all_config_results[best_name]
-    best_df.to_csv(os.path.join(OUT_DIR, 'gat_results_leakfree.csv'), index=False)
-    sdf.to_csv(os.path.join(OUT_DIR, 'gat_summary_leakfree.csv'), index=False)
+    best_df.to_csv(os.path.join(RES_DIR, 'gat_results_leakfree.csv'), index=False)
+    sdf.to_csv(os.path.join(RES_DIR, 'gat_summary_leakfree.csv'), index=False)
     print(f"  Best config: {best_name} (avg imp: {best_avg:+.1f}%)")
     print(f"  Saved gat_results_leakfree.csv ({len(best_df)} rows)")
 

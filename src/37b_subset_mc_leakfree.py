@@ -136,9 +136,12 @@ t0 = time.time()
 df_raw = pd.read_parquet(os.path.join(DATA_DIR, 'all_forecasts_with_errors.parquet'))
 df_raw['reference_date'] = pd.to_datetime(df_raw['reference_date'])
 df_raw['target_end_date'] = pd.to_datetime(df_raw['target_end_date'])
-# Paper consistency: main quantitative results use ref_date <= 2026-03-14
-# (the parquet was later refreshed to ~2026-05 only to fill Fig 1 panel E).
-df_raw = df_raw[df_raw['reference_date'] <= pd.Timestamp('2026-03-14')].copy()
+# Submitted version: results used ref_date <= 2026-03-14 (default, reproduces the June run).
+# Revision (2026-11-17): SUBSET_MC_CUTOFF=none uses every reference date of the refreshed table (2025-26 to its end).
+_cut = os.environ.get('SUBSET_MC_CUTOFF', '2026-03-14')
+if _cut and _cut.lower() != 'none':
+    df_raw = df_raw[df_raw['reference_date'] <= pd.Timestamp(_cut)].copy()
+print(f"  reference-date cutoff: {_cut}")
 df_raw['epiweek'] = df_raw['target_end_date'].apply(lambda d: Week.fromdate(d.date()).week)
 
 def assign_season(d):

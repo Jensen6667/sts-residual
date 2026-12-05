@@ -1,12 +1,17 @@
-numpy
-pandas
-scipy
-scikit-learn
-matplotlib
-torch
-epiweeks
-pyarrow
-pyreadr        # 51_backfill.py, reads the FluSight .rds lagged-truth file
-geopandas      # Fig 4 choropleth maps
-shapely        # Fig 4 map geometry
-umap-learn     # find_umap_seeds.py / Fig 1 embedding (import name: umap)
+# Python 3.11. Versions installed on the machine of the final runs.
+numpy==1.26.4
+pandas==3.0.0
+scipy==1.16.2
+scikit-learn==1.8.0
+statsmodels==0.14.6    # quantile regression in _b3_postproc.py
+torch==2.8.0           # CPU build in the final runs
+pyarrow==22.0.0
+epiweeks==2.4.0
+matplotlib==3.10.6
+geopandas==1.1.3       # maps of Fig. 3
+shapely==2.1.2
+pyogrio==0.12.1
+pyproj==3.7.2
+# first-version scripts only
+umap-learn==0.5.11     # find_umap_seeds.py (import name: umap)
+pyreadr==0.5.6         # 51_backfill.py

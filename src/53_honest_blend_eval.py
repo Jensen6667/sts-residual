@@ -14,6 +14,8 @@ import os
 import numpy as np
 import pandas as pd
 
+from _ili_blend import load_ili_blend
+
 BASE = os.path.dirname(__file__)
 QL = np.array([0.01, 0.025, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4,
                0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9,
@@ -84,7 +86,7 @@ def eval_hospi(blend_csv, tag):
 
 # -- ILI -------------------------------------------------------------
 def eval_ili(blend_csv, tag):
-    blend = pd.read_csv(os.path.join(BASE, 'old_flusight', blend_csv))
+    blend = load_ili_blend(os.path.join(BASE, 'old_flusight', blend_csv))   # with the overcorrection safeguard
     cw = pd.read_parquet(os.path.join(BASE, 'old_flusight', 'cdc_cw_quantiles.parquet'))
     keep = ['season', 'model_week', 'location', 'horizon'] + QCOLS
     cw_q = cw[keep].drop_duplicates(['season', 'model_week', 'location', 'horizon'])

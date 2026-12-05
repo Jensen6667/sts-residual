@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper and the archived release."
+title: "STS-Residual: code for 'Learning shared forecast-error structure to improve ensemble forecasts of seasonal respiratory outbreaks'"
+type: software
+authors:
+  - family-names: Qin
+    given-names: Yuchen
+    orcid: "https://orcid.org/0009-0004-3498-5538"
+  - family-names: Du
+    given-names: Hongru
+  - family-names: Pei
+    given-names: Sen
+repository-code: "https://github.com/Jensen6667/sts-residual"
+license: MIT
+version: "1.0.0"
+preferred-citation:
+  type: article
+  title: "Learning shared forecast-error structure to improve ensemble forecasts of seasonal respiratory outbreaks"
+  authors:
+    - family-names: Qin
+      given-names: Yuchen
+    - family-names: Du
+      given-names: Hongru
+    - family-names: Pei
+      given-names: Sen
+  year: 2026
+  journal: "medRxiv"
+  doi: "10.64898/2026.07.20.26358508"

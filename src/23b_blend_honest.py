@@ -9,6 +9,10 @@ Tests multiple blend strategies:
   C. Blend (Hybrid + LSTM + GAT): three-way blend with 2 alphas
 
 All use inner CV within LOSO to tune blend weights.
+
+Kept for the control run of Table S13 (GAT architecture selected as in the first version); every other result uses
+23c_blend_cv.py, which gives the same numbers in a fraction of the time. The blend written here is the blend of the raw
+components: the safeguard of the paper (each component clipped to one scale unit) is applied by the scoring scripts.
 """
 
 import os, sys, time
@@ -21,7 +25,7 @@ import matplotlib.pyplot as plt
 from epiweeks import Week
 
 sys.path.insert(0, os.path.dirname(__file__))
-from config import MODELS, DATA_DIR, assign_scale
+from config import MODELS, TARGET_MODELS, TARGET_POOL, DATA_DIR, assign_scale
 
 OUT_DIR = os.path.join(os.path.dirname(__file__), 'correction')
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -45,7 +49,8 @@ def assign_season(date):
 df['season'] = df['reference_date'].apply(assign_season)
 seasons = sorted(df['season'].unique())
 
-ens = df.groupby(['reference_date', 'horizon', 'location', 'season']).agg(
+print(f"  [target pool] {TARGET_POOL}: base = mean of {len(TARGET_MODELS)} models")
+ens = df[df['model'].isin(TARGET_MODELS)].groupby(['reference_date', 'horizon', 'location', 'season']).agg(
     ensemble_mean=('forecast_median', 'mean'),
     target_value=('target_value', 'first'),
     epiweek=('epiweek', 'first'),
@@ -321,14 +326,7 @@ for test_season in seasons:
         best_wh = max(0, 1.0 - best_wl - best_wg)
 
         best_weights_3[(test_season, h)] = (best_wh, best_wl, best_wg)
-        # Per-branch overcorrection safeguard: clip each normalized correction
-        # c_r/S to [-1,1] before the (already inner-CV-selected) blend, then
-        # rescale by S. Applied throughout main + robustness (see Methods).
-        S = m['scale'].values
-        m['blend_correction'] = (
-            best_wh*np.clip(m['hybrid_correction'].values/S, -1, 1)
-            + best_wl*np.clip(m['lstm_correction'].values/S, -1, 1)
-            + best_wg*np.clip(m['gat_correction'].values/S, -1, 1)) * S
+        m['blend_correction'] = best_wh*m['hybrid_correction'] + best_wl*m['lstm_correction'] + best_wg*m['gat_correction']
         m['corrected'] = (m['ensemble_mean'] + m['blend_correction']).clip(lower=0)
         m['corrected_error'] = m['corrected'] - m['target_value']
         m['w_hybrid'] = best_wh

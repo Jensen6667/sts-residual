@@ -19,10 +19,15 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from sklearn.impute import SimpleImputer
 from scipy.spatial.distance import pdist, squareform
+from _source_data import dump
 warnings.filterwarnings('ignore')
 
 BASE = os.path.dirname(__file__)
 H = int(os.environ.get('SI_FIG1_HORIZON', '0'))
+# Revision (2026-11-17): SI_FIG1_UNZOOM=1 draws every PCoA panel at its full extent (R2#25, suffix _full);
+# SI_FIG1_PAIRWISE=1 excludes missing weeks pairwise instead of setting them to zero error (R2#3, suffix _pairwise).
+UNZOOM = os.environ.get('SI_FIG1_UNZOOM', '0') == '1'
+PAIRWISE = os.environ.get('SI_FIG1_PAIRWISE', '0') == '1'
 SEASONS = ['2010/2011', '2011/2012', '2012/2013', '2013/2014',
            '2014/2015', '2015/2016', '2016/2017']
 
@@ -65,8 +70,19 @@ def _pcoa(sub, season):
     ens_row = ens_row.reindex(sub.columns).rename('ENS-median')
     zero = pd.Series([0.0] * sub.shape[1], index=sub.columns, name='PERFECT')
     aug = pd.concat([sub, ens_row.to_frame().T, zero.to_frame().T])
-    X = SimpleImputer(strategy='constant', fill_value=0.0).fit_transform(aug.values)
-    D2 = squareform(pdist(X, metric='euclidean')) ** 2
+    n_missing = int(np.isnan(sub.values.astype(float)).sum())
+    print(f'  season {season} h{H}: {sub.shape[0]} models x {sub.shape[1]} weeks, missing (model, week) cells: {n_missing}')
+    if PAIRWISE:  # R2#3: exclude missing weeks pairwise instead of setting them to zero error
+        A = aug.values.astype(float)
+        nA = A.shape[0]
+        D2 = np.zeros((nA, nA))
+        for i in range(nA):
+            for j in range(i + 1, nA):
+                ok = ~np.isnan(A[i]) & ~np.isnan(A[j])
+                D2[i, j] = D2[j, i] = (np.mean((A[i, ok] - A[j, ok]) ** 2) * A.shape[1]) if ok.any() else 0.0
+    else:
+        X = SimpleImputer(strategy='constant', fill_value=0.0).fit_transform(aug.values)
+        D2 = squareform(pdist(X, metric='euclidean')) ** 2
     n = D2.shape[0]
     J = np.eye(n) - np.ones((n, n)) / n
     B = -0.5 * J @ D2 @ J
@@ -99,6 +115,7 @@ fig, axes = plt.subplots(n_seasons, 2,
 fig.subplots_adjust(hspace=0.45, wspace=0.32, left=0.06,
                     right=0.97, top=0.95, bottom=0.05)
 panel_letters = list('ABCDEFG') + list('HIJKLMN')
+sd_lines, sd_points = [], []  # source data of the left and of the right panels, written at the end of the script
 
 for ri, season in enumerate(SEASONS):
     # -- Left: error trajectory --
@@ -108,13 +125,16 @@ for ri, season in enumerate(SEASONS):
     ax.fill_between(es['model_week'], 0, es['truth'], color=C_TRUTH, alpha=0.08)
     ax.plot(es['model_week'], es['truth'], color=C_TRUTH, lw=1.4)
     ax.set_ylabel('wILI %', color=C_TRUTH, fontsize=10)
+    lines = [('Truth (wILI %)', '', 'wILI (%)', es['model_week'], es['truth'])]  # source data: every line of the panel
 
     ax2 = ax.twinx()
     for m in sub['model'].unique():
         sm = sub[sub['model'] == m].sort_values('model_week')
         ax2.plot(sm['model_week'], sm['rel_err'], color=C_MODEL,
                  alpha=0.55, lw=0.7)
+        lines.append(('Component-model error', m, 'relative error', sm['model_week'], sm['rel_err']))
     ax2.plot(es['model_week'], es['ens_rel'], color=C_AVG, lw=2.0, zorder=5)
+    lines.append(('Median-ensemble error', '', 'relative error', es['model_week'], es['ens_rel']))
     ax2.axhline(0, color='gray', lw=0.3, ls='--')
     ax2.tick_params(axis='y', labelcolor=C_AVG, labelsize=8)
     ax2.set_ylabel('Relative error', color=C_AVG, fontsize=10)
@@ -125,6 +145,12 @@ for ri, season in enumerate(SEASONS):
             va='top', ha='left')
     if ri == n_seasons - 1:
         ax.set_xlabel('MMWR week')
+
+    # Source data of the left panel: one row per point of every line, with the MMWR week of its position
+    wk = sub.drop_duplicates('model_week').set_index('model_week')['calendar_week']
+    sd_lines.append(pd.concat([pd.DataFrame({'series': s, 'model': m, 'unit': u, 'model_week': w.values, 'value': v.values})
+                               for s, m, u, w, v in lines])
+                    .assign(panel=panel_letters[ri], season=season, horizon=H, reference_epiweek=lambda d: d['model_week'].map(wk)))
 
     # -- Right: PCoA --
     ax_u = axes[ri, 1]
@@ -155,8 +181,20 @@ for ri, season in enumerate(SEASONS):
             hi = max(med + 3.0 * 1.4826 * mad, v[nm], v[nm + 1])
             pad = 0.10 * (hi - lo or 1)
             return lo - pad, hi + pad
-        ax_u.set_xlim(*_view(xs))
-        ax_u.set_ylim(*_view(ys))
+        if UNZOOM:  # R2#25: full extent, every model inside the panel
+            for setter, v in ((ax_u.set_xlim, xs), (ax_u.set_ylim, ys)):
+                pad = 0.06 * ((v.max() - v.min()) or 1)
+                setter(v.min() - pad, v.max() + pad)
+        else:
+            ax_u.set_xlim(*_view(xs))
+            ax_u.set_ylim(*_view(ys))
+        # Source data of the PCoA panel: every point passed to the plot, and whether it lies inside the axis limits
+        xl, yl = ax_u.get_xlim(), ax_u.get_ylim()
+        sd_points.append(pd.DataFrame({
+            'panel': panel_letters[ri], 'season': season, 'horizon': H, 'model': labels,
+            'category': ['component model'] * nm + ['median ensemble', 'reference (error = 0)'],
+            'pco1': xs, 'pco2': ys, 'pco1_variance_explained_pct': pct[0], 'pco2_variance_explained_pct': pct[1],
+            'within_axis_limits': (xs >= xl[0]) & (xs <= xl[1]) & (ys >= yl[0]) & (ys <= yl[1])}))
     ax_u.set_title(f'Season {season}', fontweight='bold', fontsize=11, loc='left')
 
 # -- Shared top legend -----------------------------------------------------
@@ -175,8 +213,21 @@ legend_items = [
 fig.legend(handles=legend_items, loc='upper center', ncol=3,
            frameon=False, fontsize=9, bbox_to_anchor=(0.5, 0.998))
 
-out_png = os.path.join(BASE, 'report', f'si_fig1_ili_h{H}.png')
-out_pdf = os.path.join(BASE, 'report', f'si_fig1_ili_h{H}.pdf')
+_sfx = ('_full' if UNZOOM else '') + ('_pairwise' if PAIRWISE else '')
+out_png = os.path.join(BASE, 'report', f'si_fig1_ili_h{H}{_sfx}.png')
+out_pdf = os.path.join(BASE, 'report', f'si_fig1_ili_h{H}{_sfx}.pdf')
 fig.savefig(out_png, dpi=300)
 fig.savefig(out_pdf)
 print('Saved', out_png)
+
+# Source data of the panels (written only when STS_SOURCE_DATA=1, see _source_data.py)
+dump(out_png, 'a-g_left', sd_lines, 'A-G (left)',
+     'Left panels, one season each. Truth (left axis): national weighted ILI in % of the target week. Errors (right '
+     'axis): median forecast minus observed, divided by the season mean of the observed values, for each component '
+     'model and for the median of the component models (median ensemble).')
+dump(out_png, 'a-g_right', sd_points, 'A-G (right)',
+     'Right panels, one season each: principal coordinates analysis (PCoA) of the weekly national forecast errors of '
+     'the component models (median forecast minus observed, in percentage points of wILI), with the median ensemble '
+     'and an error-free forecast as reference. '
+     + ('The axes of the figure span all points.' if UNZOOM else
+        'The axes of the figure are limited to the cluster of the models, so that some models lie outside.'))

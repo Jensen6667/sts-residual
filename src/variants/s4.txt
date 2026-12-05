@@ -1,0 +1,20 @@
+s4cal 0 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 0 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 1 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 1 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 2 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 2 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 3 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 3 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 4 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 4 loso STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 0 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 0 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 1 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 1 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 2 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 2 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 3 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 3 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset
+s4cal 4 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH
+s4onset 4 forward STS_DATA_FILE=all_forecasts_4s.parquet STS_POOL_MODELS=CMU-TimeSeries,CU-ensemble,MIGHTE-Nsemble,SigSci-TSENS,UVAFluX-Ensemble,CEPH-Rtrend_fluH STS_TIME_KEY=onset

@@ -12,8 +12,8 @@ import glob
 import pandas as pd
 import numpy as np
 
-# === Config (paths come from config.py / env vars; see data/README.md) ===
-import sys; sys.path.insert(0, os.path.dirname(__file__))
+# === Config (paths come from config.py / environment variables; see data/README.md) ===
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config import MODELS as CHOSEN_MODELS, RAW_OUT, TARGET_FILE, DATA_DIR as OUT_DIR
 
 HORIZONS = [0, 1, 2, 3]

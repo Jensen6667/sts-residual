@@ -1,0 +1,16 @@
+{
+  "title": "STS-Residual: code for \"Learning shared forecast-error structure to improve ensemble forecasts of seasonal respiratory outbreaks\"",
+  "description": "<p>Analysis and figure code of the paper <em>Learning shared forecast-error structure to improve ensemble forecasts of seasonal respiratory outbreaks</em> (Qin, Du and Pei).</p><p>STS-Residual learns the forecast error that the component models of an ensemble share and shifts the quantiles of the ensemble to cancel it. The correction has a seasonal, a temporal (LSTM) and a spatial (GAT) branch, combined with weights chosen per horizon.</p><p>The release contains the scripts behind every table and figure of the paper, the package versions of the final runs, a script that fetches the public third-party inputs at the versions used (listed in SNAPSHOTS.md), and a script that rebuilds the tables and figures from the archived runs without training. The model outputs and result tables are archived in a separate record. Forecast files of other groups (CDC FluSight forecast hub, FluSight Network archive) are not redistributed.</p>",
+  "upload_type": "software",
+  "license": "mit",
+  "creators": [
+    {"name": "Qin, Yuchen", "affiliation": "University of Virginia; Columbia University", "orcid": "0009-0004-3498-5538"},
+    {"name": "Du, Hongru", "affiliation": "University of Virginia"},
+    {"name": "Pei, Sen", "affiliation": "Columbia University"}
+  ],
+  "keywords": ["influenza", "forecasting", "ensemble forecasts", "forecast error", "error correction", "FluSight"],
+  "related_identifiers": [
+    {"identifier": "10.64898/2026.07.20.26358508", "relation": "isSupplementTo", "resource_type": "publication-preprint"},
+    {"identifier": "10.5281/zenodo.24851435", "relation": "isSupplementedBy", "resource_type": "dataset"}
+  ]
+}

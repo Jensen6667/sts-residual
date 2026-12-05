@@ -10,6 +10,12 @@ Same progression as 20_blend_hybrid_lstm.py + 23_blend_with_gat.py:
   D. Blend (Hybrid + LSTM + GAT)
 
 All use inner CV within LOSO to tune blend weights.
+
+The three-way blend (D, blend_3way_honest.csv) is written with the overcorrection
+safeguard of the paper unless STS_CLIP=0: each branch's correction divided by the
+scale is limited to [-1, 1] before blending. The file of the paper's run in the data
+archive stores the blend of the unclipped branches; the scoring scripts apply the
+safeguard when they read a blend file (_ili_blend.py).
 """
 
 import os, sys, json, time
@@ -19,6 +25,7 @@ import numpy as np
 
 OUT_DIR = os.path.join(os.path.dirname(__file__), 'old_flusight')
 os.makedirs(OUT_DIR, exist_ok=True)
+CLIP = os.environ.get('STS_CLIP', '1') == '1'
 
 # ============================================================
 # 1. Load data
@@ -246,7 +253,12 @@ for test_season in SEASONS:
         best_wh = max(0, 1.0 - best_wl - best_wg)
 
         best_weights_3[(test_season, h)] = (best_wh, best_wl, best_wg)
-        m['blend_correction'] = best_wh*m['hybrid_correction'] + best_wl*m['lstm_correction'] + best_wg*m['gat_correction']
+        if CLIP:  # overcorrection safeguard: c / scale of each branch limited to [-1, 1] before blending (weights selected on the unclipped branches)
+            S = m['scale'].values
+            m['blend_correction'] = (best_wh * np.clip(m['hybrid_correction'].values / S, -1, 1) + best_wl * np.clip(m['lstm_correction'].values / S, -1, 1)
+                                     + best_wg * np.clip(m['gat_correction'].values / S, -1, 1)) * S
+        else:
+            m['blend_correction'] = best_wh*m['hybrid_correction'] + best_wl*m['lstm_correction'] + best_wg*m['gat_correction']
         m['corrected'] = (m['ensemble_value'] + m['blend_correction']).clip(lower=0)
         m['corrected_error'] = m['corrected'] - m['target_value']
         m['w_hybrid'] = best_wh

@@ -15,11 +15,9 @@ import os, sys, json, glob, time
 sys.stdout.reconfigure(line_buffering=True)
 import pandas as pd
 import numpy as np
+from epiweeks import Year
 
-COMP_DIR = os.environ.get(
-    "STS_ILI_COMPONENT_DIR",
-    os.path.join(os.path.dirname(__file__), "..", "data", "cdc-flusight-ensemble",
-                 "model-forecasts", "component-models"))
+COMP_DIR = os.environ.get("STS_ILI_COMPONENT_DIR", os.path.join(os.environ.get("STS_ILI_ARCHIVE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "cdc-flusight-ensemble")), "model-forecasts", "component-models"))
 OUT_DIR = os.path.join(os.path.dirname(__file__), 'old_flusight')
 os.makedirs(OUT_DIR, exist_ok=True)
 
@@ -51,8 +49,8 @@ def ew_to_model_week(ew, year):
     if ew >= 40:
         return ew
     else:
-        # After new year: add 52 (or 53 for 53-week years)
-        return ew + 52
+        # After new year: add the number of MMWR weeks of the first calendar year (53 in 2014, otherwise 52)
+        return ew + Year(year - 1).totalweeks()
 
 
 def bins_to_quantiles(bin_starts, bin_ends, bin_probs, quantile_levels):

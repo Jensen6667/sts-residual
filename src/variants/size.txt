@@ -1,0 +1,28 @@
+trlarge 0 loso STS_TRAIN_SIZE=large
+trlarge 0 forward STS_TRAIN_SIZE=large
+trlarge 1 loso STS_TRAIN_SIZE=large
+trlarge 1 forward STS_TRAIN_SIZE=large
+trlarge 2 loso STS_TRAIN_SIZE=large
+trlarge 2 forward STS_TRAIN_SIZE=large
+trlarge 3 loso STS_TRAIN_SIZE=large
+trlarge 3 forward STS_TRAIN_SIZE=large
+trlarge 4 loso STS_TRAIN_SIZE=large
+trlarge 4 forward STS_TRAIN_SIZE=large
+trmedlarge 0 loso STS_TRAIN_SIZE=medlarge
+trlargeall 0 loso STS_TRAIN_SIZE=large STS_EXTRA_FEATS=lvl,gr1,gr2,nat,fcg,spr,rev
+trlargeon 0 loso STS_TRAIN_SIZE=large STS_TIME_KEY=onset STS_ONSET_THETA=1.5
+trmedlarge 0 forward STS_TRAIN_SIZE=medlarge
+trlargeall 0 forward STS_TRAIN_SIZE=large STS_EXTRA_FEATS=lvl,gr1,gr2,nat,fcg,spr,rev
+trlargeon 0 forward STS_TRAIN_SIZE=large STS_TIME_KEY=onset STS_ONSET_THETA=1.5
+trmedlarge 1 loso STS_TRAIN_SIZE=medlarge
+trlargeall 1 loso STS_TRAIN_SIZE=large STS_EXTRA_FEATS=lvl,gr1,gr2,nat,fcg,spr,rev
+trlargeon 1 loso STS_TRAIN_SIZE=large STS_TIME_KEY=onset STS_ONSET_THETA=1.5
+trmedlarge 1 forward STS_TRAIN_SIZE=medlarge
+trlargeall 1 forward STS_TRAIN_SIZE=large STS_EXTRA_FEATS=lvl,gr1,gr2,nat,fcg,spr,rev
+trlargeon 1 forward STS_TRAIN_SIZE=large STS_TIME_KEY=onset STS_ONSET_THETA=1.5
+trmedlarge 2 loso STS_TRAIN_SIZE=medlarge
+trlargeall 2 loso STS_TRAIN_SIZE=large STS_EXTRA_FEATS=lvl,gr1,gr2,nat,fcg,spr,rev
+trlargeon 2 loso STS_TRAIN_SIZE=large STS_TIME_KEY=onset STS_ONSET_THETA=1.5
+trmedlarge 2 forward STS_TRAIN_SIZE=medlarge
+trlargeall 2 forward STS_TRAIN_SIZE=large STS_EXTRA_FEATS=lvl,gr1,gr2,nat,fcg,spr,rev
+trlargeon 2 forward STS_TRAIN_SIZE=large STS_TIME_KEY=onset STS_ONSET_THETA=1.5
